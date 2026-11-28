@@ -182,6 +182,14 @@ function MediaPane({ media, alt, til, postId, resumeAt = 0, track = true }: { me
     if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.3) (dx < 0 ? next : prev)();
   };
   const m = media[i];
+  // Video holati: cheksiz aylanib qolmasin — xato bo'lsa yoki 12 s da kadr kelmasa «yangi oynada ochish» chiqadi
+  const [vState, setVState] = useState<"loading" | "slow" | "ok" | "error">("loading");
+  const curUrl = m?.url;
+  useEffect(() => {
+    setVState("loading");
+    const t = window.setTimeout(() => setVState((s) => (s === "loading" ? "slow" : s)), 12_000);
+    return () => window.clearTimeout(t);
+  }, [curUrl]);
   if (!m) return null;
   const video = isVideoAttachment(m) || PLAYABLE.test(m.url);
   return (
@@ -221,10 +229,21 @@ function MediaPane({ media, alt, til, postId, resumeAt = 0, track = true }: { me
             el.addEventListener("pause", () => send(true));
             el.addEventListener("ended", () => send(true));
           }}
-          controls playsInline className="max-h-[70vh] w-full object-contain md:max-h-[90vh]" />
+          onLoadedData={() => setVState("ok")}
+          onCanPlay={() => setVState("ok")}
+          onError={() => setVState("error")}
+          controls playsInline preload="metadata" className="max-h-[70vh] w-full object-contain md:max-h-[90vh]" />
       ) : (
         // eslint-disable-next-line @next/next/no-img-element
         <img key={m.url} src={m.url} alt={alt} className="animate-fade-in max-h-[70vh] w-full object-contain md:max-h-[90vh]" />
+      )}
+      {video && vState !== "ok" && vState !== "loading" && (
+        <div className={cn("absolute inset-x-0 flex flex-col items-center gap-3 p-6 text-center text-white", vState === "error" ? "inset-y-0 justify-center bg-black" : "bottom-14 pointer-events-none")}>
+          <p className="text-[14.5px] font-semibold drop-shadow">{tr(til, vState === "error" ? POST_OYNA.videoFailed : POST_OYNA.videoSlow)}</p>
+          <a href={m.url} target="_blank" rel="noopener noreferrer" className="press pointer-events-auto inline-flex h-10 items-center gap-2 rounded-full bg-white px-4 text-[13.5px] font-semibold !text-[#1a1a1c]">
+            {tr(til, POST_OYNA.openNewTab)} <ExternalLink size={14} />
+          </a>
+        </div>
       )}
       {total > 1 && (
         <>
@@ -475,7 +494,7 @@ function WorkBody({ work, author, til, onClose }: { work: WorkLite; author: Moda
   useEffect(() => {
     setHasContact(Boolean(document.getElementById("kontakt")));
   }, []);
-  const media = work.type === "link" ? (work.thumbnailUrl ? [{ url: work.thumbnailUrl, type: "image/*" }] : []) : [{ url: work.url, type: work.type === "video" ? "video/mp4" : "image/*" }];
+  const media = work.type === "link" ? (work.thumbnailUrl ? [{ url: work.thumbnailUrl, type: "image/*" }] : []) : [{ url: work.url, type: work.type === "video" ? "video/mp4" : "image/*", poster: work.thumbnailUrl ?? undefined }];
   const playable = work.type !== "video" || WORK_PLAYABLE.test(work.url);
   // Tashqi havola (YouTube, Instagram, TikTok, Drive, Telegram…) — sayt ichida o'ynaydi
   const embed = work.type === "video" && !playable ? videoEmbed(work.url) : null;
