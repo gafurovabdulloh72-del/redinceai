@@ -30,7 +30,12 @@ interface Item {
   authOnly?: boolean;
   /** Ajratib ko'rsatiladigan band (to'q to'ldirilgan, «Yaratish» kabi) */
   emphasis?: boolean;
+  /** Faollikni o'zi hisoblaydi (masalan Kabinet — /kabinet/* dan chat va bildirishnomalar chiqarib) */
+  isActive?: (pathname: string) => boolean;
 }
+
+/** Kabinet bandi: /kabinet va uning bo'limlari, lekin alohida bandi bor Chat va Bildirishnomalar emas */
+const cabinetActive = (p: string) => (p === "/kabinet" || p.startsWith("/kabinet/")) && !p.startsWith("/kabinet/chat") && !p.startsWith("/kabinet/bildirishnomalar");
 
 /**
  * Chap yon panel (ijtimoiy tarmoq qobig'i, md+): md'da faqat ikonkalar (76px, tooltip o'ngda), xl'da yorliqlar bilan (244px).
@@ -96,6 +101,8 @@ export function Sidebar({ user, unread = 0, dmUnread = 0, groupsUnread = 0 }: { 
     // Telegram inbox (2026-11-01): «Hamjamiyat» alohida band emas — guruh/kanallar Chat ichida; katalog «Yana»da va Chat qidiruv tugmasida
     { href: "/kabinet/chat", label: SHELL.nav.messages, icon: MessageCircle, badge: chatUnread, authOnly: true },
     { href: "/kabinet/bildirishnomalar", label: SHELL.menu.notifications, icon: Bell, badge: notifUnread, authOnly: true },
+    // Kabinet (2026-11-28, foydalanuvchi: «kabinetga kirish juda qiyin») — ilgari faqat «Yana» menyusi ichida edi
+    { href: "/kabinet", label: SHELL.menu.cabinet, icon: LayoutDashboard, authOnly: true, isActive: cabinetActive },
   ];
   // Ikkilamchi bandlar; TOP reyting «Yana» menyusida (panel tinch qolsin).
   // Xarita — Mutaxassislardan OLDIN: hudud bo'yicha ijodkor izlash katalogga kirishdan oldingi qadam.
@@ -108,7 +115,8 @@ export function Sidebar({ user, unread = 0, dmUnread = 0, groupsUnread = 0 }: { 
   ];
   // Profil (/kabinet) faqat boshqa band faol bo'lmaganda faol — /kabinet/chat'da ikkita aria-current bo'lmasin
   const profileHref = user?.specialistSlug ? `/mutaxassislar/${user.specialistSlug}` : "/kabinet";
-  const anyPrimaryActive = [...primary, ...secondary].some((it) => routeActive(pathname, it.href, it.exact));
+  const isOn = (it: Item) => (it.isActive ? it.isActive(pathname ?? "") : routeActive(pathname, it.href, it.exact));
+  const anyPrimaryActive = [...primary, ...secondary].some(isOn);
   const profileActive = !anyPrimaryActive && routeActive(pathname, profileHref);
 
   const logout = async () => {
@@ -121,7 +129,7 @@ export function Sidebar({ user, unread = 0, dmUnread = 0, groupsUnread = 0 }: { 
   const label = "hidden truncate xl:block";
 
   const renderItem = (it: Item) => {
-    const active = routeActive(pathname, it.href, it.exact);
+    const active = isOn(it);
     const href = it.authOnly && !user ? login(it.href) : it.href;
     return (
       <li key={it.href}>
@@ -203,7 +211,6 @@ export function Sidebar({ user, unread = 0, dmUnread = 0, groupsUnread = 0 }: { 
                 style={{ ["--pop-origin" as string]: "bottom left" }}
                 className={cn("card-floating absolute bottom-[calc(100%+8px)] left-0 w-72 overflow-hidden p-1.5", more.closing ? "pop-out" : "pop-in")}
               >
-                {user && <MoreItem href="/kabinet" icon={LayoutDashboard} label={tr(til, SHELL.menu.cabinet)} />}
                 {user && <MoreItem href="/kabinet/saqlanganlar" icon={Bookmark} label={tr(til, SHELL.menu.saved)} />}
                 <MoreItem href="/top" icon={Crown} label={tr(til, SHELL.nav.top)} />
                 <MoreItem href="/jamoalar" icon={UsersRound} label={tr(til, SHELL.nav.groups)} />
