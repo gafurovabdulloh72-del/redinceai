@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { videoEmbed } from "@/lib/media/embed";
+import { EmbedFrame } from "@/components/ui/EmbedFrame";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
 import { useScrollLock } from "@/components/motion/useScrollLock";
@@ -108,7 +110,7 @@ function Viewer({ items, index, onClose, onMove }: { items: ShowcaseItem[]; inde
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, onMove]);
   useScrollLock(true);
-  const yt = it.type === "video" ? youtubeId(it.url) : null;
+  const embed = it.type === "video" && !isFile(it.url) ? videoEmbed(it.url) : null;
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={it.title} className="fixed inset-0 z-[130] flex items-center justify-center bg-black/90 p-4 animate-fade-in" onClick={onClose}>
       <button type="button" onClick={onClose} className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20" aria-label="Yopish">
@@ -125,8 +127,8 @@ function Viewer({ items, index, onClose, onMove }: { items: ShowcaseItem[]; inde
         </>
       )}
       <figure key={it.id} className="flex max-h-full max-w-full flex-col items-center gap-3 animate-modal-in" onClick={(e) => e.stopPropagation()}>
-        {it.type === "video" && yt ? (
-          <iframe src={`https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0`} title={it.title} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen className="aspect-video w-[min(92vw,1100px)] rounded-[12px] bg-black" />
+        {embed ? (
+          <EmbedFrame embed={embed} title={it.title} className={embed.vertical ? "rounded-[12px]" : "w-[min(92vw,1100px)] rounded-[12px]"} />
         ) : it.type === "video" && isFile(it.url) ? (
           <video src={it.url} poster={it.thumbnailUrl ?? undefined} controls autoPlay playsInline className="max-h-[82vh] max-w-[92vw] rounded-[12px] bg-black" />
         ) : it.type === "image" ? (

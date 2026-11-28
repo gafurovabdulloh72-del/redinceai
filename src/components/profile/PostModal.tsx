@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { videoEmbed } from "@/lib/media/embed";
+import { EmbedFrame } from "@/components/ui/EmbedFrame";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -43,7 +45,9 @@ export interface ModalAuthor {
   slug: string | null;
 }
 
+// Saytda o'ynaydigan video fayl: kengaytma yoki o'z saqlash joyimiz (yuklangan fayl kengaytmasiz bo'lishi mumkin)
 const PLAYABLE = /\.(?:mp4|webm|mov)(?:$|\?)/i;
+const WORK_PLAYABLE = /\.(?:mp4|webm|mov|m4v)(?:$|[?#])|^\/uploads\/|blob\.vercel-storage\.com|r2\.dev\/|\/api\/media\//i;
 const EDITABLE = /^(INPUT|TEXTAREA|SELECT)$/;
 
 /**
@@ -472,15 +476,21 @@ function WorkBody({ work, author, til, onClose }: { work: WorkLite; author: Moda
     setHasContact(Boolean(document.getElementById("kontakt")));
   }, []);
   const media = work.type === "link" ? (work.thumbnailUrl ? [{ url: work.thumbnailUrl, type: "image/*" }] : []) : [{ url: work.url, type: work.type === "video" ? "video/mp4" : "image/*" }];
-  const playable = work.type !== "video" || PLAYABLE.test(work.url);
+  const playable = work.type !== "video" || WORK_PLAYABLE.test(work.url);
+  // Tashqi havola (YouTube, Instagram, TikTok, Drive, Telegram…) — sayt ichida o'ynaydi
+  const embed = work.type === "video" && !playable ? videoEmbed(work.url) : null;
   return (
     <>
-      {media.length > 0 && playable ? (
+      {embed ? (
+        <div className="flex min-h-[260px] flex-1 items-center justify-center bg-black sm:min-h-[360px]">
+          <EmbedFrame embed={embed} title={work.title} />
+        </div>
+      ) : media.length > 0 && playable ? (
         <MediaPane media={media} alt={work.title} til={til} />
       ) : (
         <div className="flex min-h-[260px] flex-1 flex-col items-center justify-center gap-3 bg-black p-6 text-center text-white sm:min-h-[360px]">
           <p className="text-[15px] font-semibold">{tr(til, work.type === "video" ? POST_OYNA.externalVideo : POST_OYNA.link)}</p>
-          <a href={work.url} target="_blank" rel="noopener noreferrer" className="press inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-[14px] font-semibold text-ink">
+          <a href={work.url} target="_blank" rel="noopener noreferrer" className="press inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-[14px] font-semibold !text-[#1a1a1c]">
             {tr(til, POST_OYNA.open)} <ExternalLink size={15} />
           </a>
         </div>

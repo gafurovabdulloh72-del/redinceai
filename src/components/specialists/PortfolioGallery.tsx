@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { videoEmbed } from "@/lib/media/embed";
+import { EmbedFrame } from "@/components/ui/EmbedFrame";
 import { createPortal } from "react-dom";
 import { ArrowUpRight, ChevronLeft, ChevronRight, ChevronsLeftRight, ImageIcon, Images, Link2, Maximize2, Play, X } from "lucide-react";
 import { EmptyState } from "@/components/ui";
@@ -254,6 +256,7 @@ function Lightbox({
 
   const ytId = item.type === "video" ? youtubeId(item.url) : null;
   const vmId = item.type === "video" && !ytId ? vimeoId(item.url) : null;
+  const embed = item.type === "video" ? videoEmbed(item.url) : null;
   const pair = item.type === "image" && item.beforeUrl ? item.beforeUrl : null;
 
   const node = (
@@ -319,19 +322,9 @@ function Lightbox({
         )}
 
         <div key={item.id} className={cn("flex max-h-full w-full max-w-5xl items-center justify-center", closing ? "pop-out" : "pop-in")}>
-          {item.type === "video" && (ytId || vmId) ? (
-            <div className="card aspect-video w-full overflow-hidden !rounded-[var(--r-lg)] !bg-black/80">
-              {/* YouTube — cookie'siz domen; Vimeo — dnt=1 (kuzatuvsiz). CSP frame-src ikkalasiga ruxsat beradi */}
-              <iframe
-                src={ytId ? `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0` : `https://player.vimeo.com/video/${vmId}?autoplay=1&dnt=1`}
-                title={item.title}
-                loading="lazy"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-                allowFullScreen
-                referrerPolicy="strict-origin-when-cross-origin"
-                className="h-full w-full"
-              />
-            </div>
+          {embed ? (
+            // YouTube (cookie'siz), Vimeo (dnt), Instagram, TikTok, Google Drive, Telegram — lib/media/embed.ts; CSP frame-src
+            <EmbedFrame embed={embed} title={item.title} className="card !rounded-[var(--r-lg)]" />
           ) : pair ? (
             <BeforeAfter before={pair} after={item.url} title={item.title} />
           ) : item.type === "video" && /\.(?:mp4|webm|mov)(?:$|\?|#)/i.test(item.url) ? (
