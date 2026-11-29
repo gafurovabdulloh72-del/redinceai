@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 from typing import Any
 
 import anthropic
@@ -52,6 +53,12 @@ class Agent:
         kw: dict[str, Any] = {"max_retries": 4, "timeout": 900.0}
         if cfg.anthropic_base:
             kw["base_url"] = cfg.anthropic_base
+        # Bulut sessiyada kalit MONTAJOR_CLAUDE_KEY nomi bilan beriladi (ANTHROPIC_API_KEY nomi sessiyaning o'ziga ta'sir qilmasin);
+        # shu holatda manzil ham aniq ko'rsatiladi va muhitdagi boshqa Anthropic sozlamalari ishlatilmaydi.
+        own = os.environ.get("MONTAJOR_CLAUDE_KEY", "").strip()
+        if own:
+            kw.update(api_key=own, auth_token=None)
+            kw.setdefault("base_url", "https://api.anthropic.com")
         self.client = client or anthropic.AsyncAnthropic(**kw)
         self.exec = Executor(cfg, job, io)
         self.inbox: asyncio.Queue[str] = asyncio.Queue()

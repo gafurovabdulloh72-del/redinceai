@@ -9,6 +9,7 @@ from logging.handlers import RotatingFileHandler
 
 from .bot import Bot
 from .config import Config
+from .telegram import TelegramError
 
 
 def main() -> None:
@@ -23,10 +24,22 @@ def main() -> None:
     if not cfg.bot_token:
         sys.exit("MONTAJOR_BOT_TOKEN sozlanmagan (BotFather bergan token).")
     bot = Bot(cfg)
+
+    async def run() -> None:
+        try:
+            await bot.run()
+        finally:
+            await bot.tg.close()
+
     try:
-        asyncio.run(bot.run())
+        asyncio.run(run())
     except KeyboardInterrupt:
         pass
+    except TelegramError as e:
+        if e.code in (401, 404):  # token noto'g'ri — qayta urinish foydasiz
+            print("\n❌ Telegram bot tokeni noto'g'ri (MONTAJOR_BOT_TOKEN). @BotFather bergan tokenni tekshiring.", flush=True)
+            sys.exit(2)
+        raise
 
 
 if __name__ == "__main__":

@@ -222,6 +222,15 @@ def read_env() -> dict[str, str]:
 
 def step_env(interactive: bool) -> dict[str, str]:
     env = read_env()
+    # Muhit o'zgaruvchilari ustun (bulut sessiya, Docker): .env shart emas
+    for key in ("MONTAJOR_BOT_TOKEN", "ANTHROPIC_API_KEY", "MONTAJOR_CLAUDE_KEY", "TELEGRAM_API_ID", "TELEGRAM_API_HASH"):
+        if os.environ.get(key):
+            env[key] = os.environ[key]
+    if env.get("MONTAJOR_CLAUDE_KEY"):
+        env.setdefault("ANTHROPIC_API_KEY", "")
+        missing = [f for f in FIELDS if f[3] and f[0] != "ANTHROPIC_API_KEY" and not env.get(f[0])]
+        if not missing:
+            return {k: v for k, v in env.items() if v}
     missing = [f for f in FIELDS if f[3] and not env.get(f[0])]
     if not missing:
         return env
@@ -293,6 +302,9 @@ def main() -> None:
         code = run([PY, "-m", "montajor"], cwd=ROOT, env=env).returncode
         if code in (0, 130, -2, 3221225786):  # oddiy to'xtatish / Ctrl+C
             break
+        if code == 2:  # sozlama xatosi (masalan token noto'g'ri) — qayta urinish foydasiz
+            say("   Sozlamani tuzating: " + str(ROOT / ".env") + " (yoki muhit o'zgaruvchilari), so'ng qayta ishga tushiring.")
+            raise SystemExit(2)
         say(f"\n⚠️ Bot kutilmaganda to'xtadi (kod {code}). 10 soniyadan keyin qayta ishga tushadi… (to'xtatish: oynani yoping)")
         try:
             import time

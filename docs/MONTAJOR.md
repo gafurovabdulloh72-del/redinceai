@@ -36,6 +36,14 @@ Bot shu oyna ochiq va kompyuter yoniq (uxlamagan) paytda ishlaydi; o'chiq paytda
 Tayyor videolar nusxasi `data\natija` da, jurnal `data\montajor.log`, sozlama `.env`. Qisqa qo'llanma: papkadagi `OQING.txt`.
 Bu variant har o'zgarishda GitHub'da Windows va Linux mashinalarida avtomatik sinaladi (`.github/workflows/montajor.yml`).
 
+## Bir martalik sinov — bulut sessiyada (claude.ai/code)
+Kompyutersiz, tez sinab ko'rish uchun. Bot sessiya ochiq turgan paytdagina ishlaydi; Telegram orqali fayl 20 MB gacha
+(kattasi — videoni sessiya chatiga yuklab, `data/kirish` ga qo'yish + botga `/papka`).
+1. Muhit sozlamalarida (sessiya sarlavhasidagi muhit menyusi → Edit → Environment variables) ikki o'zgaruvchi:
+   `MONTAJOR_BOT_TOKEN` (@BotFather tokeni) va `MONTAJOR_CLAUDE_KEY` (Claude API kaliti). Qiymatlarni foydalanuvchi o'zi kiritadi.
+2. Yangi sessiya oching (o'zgaruvchilar faqat yangi sessiyada ko'rinadi) va `apps/montajor/bulut-sinov.sh` ni ishga tushiring.
+3. Botga `/start` va qisqa video yuboring.
+
 ## Ishga tushirish — B) serverda (Docker)
 Doim yoniq server (kamida 4 yadro / 8 GB / 40 GB) bo'lsa. 2 GB fayl uchun to'plam ichida Telegram'ning rasmiy Bot API serveri ishlaydi.
 
