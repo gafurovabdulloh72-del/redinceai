@@ -112,7 +112,7 @@ class Telegram:
         info = await self.call("getFile", _timeout=3600, file_id=file_id)
         fp = info.get("file_path") or ""
         dest.parent.mkdir(parents=True, exist_ok=True)
-        if self.local and fp.startswith("/"):
+        if self.local and Path(fp).is_absolute():
             src = Path(fp)
             if src.exists():
                 await asyncio.to_thread(shutil.copyfile, src, dest)
