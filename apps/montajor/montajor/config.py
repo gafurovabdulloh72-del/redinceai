@@ -29,19 +29,43 @@ class Config:
     max_turns: int = field(default_factory=lambda: int(os.environ.get("MONTAJOR_MAX_TURNS", "300")))
     bash_timeout: int = field(default_factory=lambda: int(os.environ.get("MONTAJOR_BASH_TIMEOUT", "5400")))
     anthropic_base: str | None = field(default_factory=lambda: os.environ.get("MONTAJOR_ANTHROPIC_BASE_URL") or None)
+    api_id: str = field(default_factory=lambda: os.environ.get("TELEGRAM_API_ID", "").strip())
+    api_hash: str = field(default_factory=lambda: os.environ.get("TELEGRAM_API_HASH", "").strip())
 
     @property
     def local_api(self) -> bool:
-        """True — o'z Bot API serverimiz (2 GB gacha fayl); False — Telegram buluti (20 MB qabul / 50 MB yuborish)."""
+        """O'z Bot API serverimiz (Docker to'plami) ishlatilyaptimi."""
         return not self.api_base.startswith(CLOUD_API)
 
     @property
+    def transport(self) -> str:
+        """local — o'z Bot API serveri (Docker) · mtproto — to'g'ridan-to'g'ri ulanish (api_id/api_hash bilan, ko'chma variant)
+        · cloud — oddiy Bot API (20 MB qabul / 50 MB yuborish)."""
+        if self.local_api:
+            return "local"
+        return "mtproto" if self.api_id.isdigit() and self.api_hash else "cloud"
+
+    @property
+    def big_files(self) -> bool:
+        return self.transport != "cloud"
+
+    @property
     def max_download(self) -> int:
-        return 2000 * 1024 * 1024 if self.local_api else 20 * 1024 * 1024
+        return 2000 * 1024 * 1024 if self.big_files else 20 * 1024 * 1024
 
     @property
     def max_upload(self) -> int:
-        return 2000 * 1024 * 1024 if self.local_api else 50 * 1024 * 1024
+        return 2000 * 1024 * 1024 if self.big_files else 50 * 1024 * 1024
+
+    @property
+    def drop_dir(self) -> Path:
+        """Shu kompyuterdagi «tashlab qo'yish» papkasi: katta fayllarni Telegram'siz berish uchun (/papka)."""
+        return self.data / "kirish"
+
+    @property
+    def out_dir(self) -> Path:
+        """Tayyor videolar nusxasi shu yerga ham tushadi."""
+        return self.data / "natija"
 
     @property
     def jobs_dir(self) -> Path:
@@ -56,5 +80,5 @@ class Config:
         return self.data / "musiqa"
 
     def ensure_dirs(self) -> None:
-        for d in (self.jobs_dir, self.bilim_dir, self.music_dir):
+        for d in (self.jobs_dir, self.bilim_dir, self.music_dir, self.drop_dir, self.out_dir):
             d.mkdir(parents=True, exist_ok=True)

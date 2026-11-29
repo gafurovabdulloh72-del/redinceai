@@ -5,3 +5,4 @@ data
 remotion/node_modules
 toolkit/models
 tests/_tmp
+.portable

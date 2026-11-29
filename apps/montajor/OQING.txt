@@ -1,0 +1,31 @@
+MONTAJOR — Telegram orqali ishlaydigan montaj agenti (ko'chma variant)
+=====================================================================
+
+Kompyuterga HECH NARSA O'RNATILMAYDI: kerakli hamma narsa shu papkaning ichiga yuklanadi.
+Olib tashlash: botni yoping va shu papkani o'chiring — boshqa hech qayerda iz qolmaydi.
+
+KERAK BO'LADI
+  • Windows 10/11 (64-bit) kompyuter, internet, ~8 GB bo'sh joy.
+  • Claude API kaliti        — platform.claude.com → API keys
+  • Yangi Telegram bot tokeni — Telegram'da @BotFather → /newbot
+  • (2 GB gacha fayl uchun)  — my.telegram.org → API development tools → api_id va api_hash
+
+ISHGA TUSHIRISH
+  1. Papkani qisqa manzilga oching, masalan  C:\montajor  (uzun manzilda Windows xato beradi).
+  2. «Montajor.bat» ni ikki marta bosing.
+     Windows «himoya» oynasini ko'rsatsa:  More info → Run anyway.
+  3. Birinchi marta 10–20 daqiqa: kerakli qismlar papka ichiga yuklanadi (keyingi safar darhol ochiladi).
+  4. So'ralganda 4 ta qiymatni joylashtiring (sichqonchaning o'ng tugmasi = joylash) va Enter bosing.
+  5. «Bot ishga tushdi» yozuvi chiqqach — Telegram'da botingizga /start yuboring.
+
+ISHLATISH
+  • Botga video yuboring (sifat buzilmasligi uchun «Fayl» qilib) → «Montajni boshlash».
+  • Juda katta fayllar: ularni  data\kirish  papkasiga tashlang va botga /papka yuboring.
+  • Tayyor videolar nusxasi:  data\natija  papkasida.
+  • Bot faqat shu oyna ochiq va kompyuter yoniq (uxlamagan) paytda ishlaydi.
+    Kompyuter o'chiq paytda yuborilgan xabarlar yoqilganda qayta ishlanadi.
+
+MUAMMO BO'LSA
+  • Sozlamani o'zgartirish:  .env  faylini Bloknotda oching.
+  • Jurnal:  data\montajor.log  — shu faylni yuboring.
+  • macOS / Linux:  Montajor.command  yoki  ./montajor.sh

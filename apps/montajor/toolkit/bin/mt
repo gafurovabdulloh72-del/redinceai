@@ -2,4 +2,6 @@
 # Montajor asboblari. Joriy papka = loyiha papkasi bo'lishi kerak.
 HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 PY="${MONTAJOR_PYTHON:-python3}"
-PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m mt "$@"
+# Agent muhiti PYTHONPATH ni o'zi beradi (Windows'da yo'l ko'rinishi to'g'ri bo'lishi uchun); qo'lda ishlatilganda shu yerda qo'yiladi
+if [ -z "$MONTAJOR_TOOLKIT" ]; then export PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}"; fi
+exec "$PY" -m mt "$@"

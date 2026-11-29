@@ -28,7 +28,6 @@ def make_speaker(dst: Path) -> None:
         "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
         "-f", "lavfi", "-i", "gradients=s=1080x1920:c0=0x33465c:c1=0x9fb3c8:d=6:r=30:speed=0.01",
         "-f", "lavfi", "-i", "sine=frequency=220:duration=6",
-        "-vf", "drawtext=text='SPIKER':fontsize=120:fontcolor=white:x=(w-tw)/2:y=500",
         "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-c:a", "aac", "-shortest", str(dst)], check=True)
 
 
@@ -49,7 +48,8 @@ SCENARIO = [
      {"type": "tool_use", "name": "bash", "input": {"command": "mt probe kirish/*.mp4 && mt prep kirish/spiker.mp4 && mt plan-init --brand 'Sinov Brend' && echo MUHIT=${ANTHROPIC_API_KEY:-yoq}/${MONTAJOR_BOT_TOKEN:-yoq}"}}],
     # 2: reja (muharrir + bash)
     [{"type": "tool_use", "name": "str_replace_based_edit_tool", "input": {"command": "create", "path": "reja.py", "file_text": PLAN_PY}},
-     {"type": "tool_use", "name": "bash", "input": {"command": "python3 reja.py && mt check && mt stills 2.0 4.8"}}],
+     {"type": "tool_use", "name": "bash", "input": {"command": "python3 reja.py && mt check && mt stills 2.0 4.8 && mt face > yuz.log 2>&1 && echo YUZ_OK "
+                                                                 "&& MONTAJOR_WHISPER_MODEL=tiny mt transcribe > nutq.log 2>&1 && echo NUTQ_OK; tail -n 3 yuz.log; tail -n 3 nutq.log"}}],
     # 3: kadrni ko'rish + loyihadan tashqariga yozishga urinish (rad etilishi kerak)
     [{"type": "tool_use", "name": "view_images", "input": {"paths": ["kadrlar/varaq_01.jpg"]}},
      {"type": "tool_use", "name": "str_replace_based_edit_tool", "input": {"command": "create", "path": "../../tashqari.txt", "file_text": "x"}}],
@@ -142,13 +142,16 @@ async def main() -> None:
 
         bash1 = results(1)[1]
         assert "MUHIT=yoq/yoq" in json.dumps(bash1["content"], ensure_ascii=False), "maxfiy kalitlar buyruq muhitiga o'tib ketgan!"
+        step2 = json.dumps(results(2)[1]["content"], ensure_ascii=False)
+        assert "YUZ_OK" in step2, "yuz aniqlash (MediaPipe) ishlamadi: " + step2[-600:]
+        assert "NUTQ_OK" in step2, "transkript (Whisper) ishlamadi: " + step2[-600:]
         img = results(3)[0]
         assert any(b.get("type") == "image" for b in img["content"]), "rasm agentga yetib bormadi"
         assert results(3)[1].get("is_error") and not (TMP / "data" / "tashqari.txt").exists(), "loyihadan tashqariga yozish to'silmadi"
         assert results(4)[0].get("is_error") and "QC" in results(4)[0]["content"], "QC siz yetkazish rad etilmadi"
         think = [b for m in claude.requests[-1]["messages"] if m["role"] == "assistant" for b in m["content"] if b.get("type") == "thinking"]
         assert think and think[0]["signature"] == "imzo-123", "thinking bloki o'zgarishsiz qaytmadi"
-        ok.append("so'rov tuzilishi to'g'ri; kalitlar yashirin; yo'l himoyasi va QC darvozasi ishladi")
+        ok.append("so'rov tuzilishi to'g'ri; kalitlar yashirin; yo'l himoyasi va QC darvozasi ishladi; yuz aniqlash va transkript yuklandi")
 
         # 6) qoida xotiraga yozildi va keyingi so'rovda yuklandi
         rules = (cfg.bilim_dir / "qoidalar.md").read_text(encoding="utf-8")

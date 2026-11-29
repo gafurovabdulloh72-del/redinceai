@@ -22,6 +22,35 @@ DISSOLVE = 0.3
 BLUR_FADE = 0.35
 
 
+def label_font(size: int):
+    """Varaqlardagi vaqt yozuvi uchun shrift (har tizimda bor: o'zimizning Inter)."""
+    from PIL import ImageFont
+
+    for cand in (REMOTION / "public" / "fonts" / "Inter.ttf", Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")):
+        try:
+            f = ImageFont.truetype(str(cand), size)
+            try:
+                f.set_variation_by_axes([700])
+            except Exception:
+                pass
+            return f
+        except OSError:
+            continue
+    return ImageFont.load_default()
+
+
+_FILTERS: set[str] | None = None
+
+
+def has_filter(name: str) -> bool:
+    """ffmpeg yig'masida filtr bormi (statik yig'malarda zscale bo'lmasligi mumkin)."""
+    global _FILTERS
+    if _FILTERS is None:
+        out = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True).stdout
+        _FILTERS = {ln.split()[1] for ln in out.splitlines() if len(ln.split()) > 2}
+    return name in _FILTERS
+
+
 def die(msg: str, code: int = 1) -> "None":
     print(f"XATO: {msg}", file=sys.stderr)
     raise SystemExit(code)

@@ -6,7 +6,10 @@ import base64
 import io
 import json
 import os
+import shutil
 import signal
+import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Protocol
@@ -87,6 +90,18 @@ TOOLS: list[dict] = [
 ]
 
 ToolResult = tuple[Any, bool]  # (content, is_error)
+WINDOWS = os.name == "nt"
+
+
+def find_bash() -> str:
+    """Buyruqlar bash'da bajariladi. Windows'da — ko'chma Git Bash (MONTAJOR_BASH yoki PATH)."""
+    forced = os.environ.get("MONTAJOR_BASH")
+    if forced and Path(forced).exists():
+        return forced
+    found = shutil.which("bash")
+    if found and not (WINDOWS and "system32" in found.lower()):  # System32\bash.exe — WSL, u kerak emas
+        return found
+    raise RuntimeError("bash topilmadi" + (" — ko'chma Git Bash o'rnatilmagan (Montajor.bat ni qayta ishga tushiring)" if WINDOWS else ""))
 
 
 def validate(name: str, args: Any) -> str | None:
@@ -131,18 +146,25 @@ class Executor:
 
     # ------------------------------------------------------------ bash
     def _env(self) -> dict[str, str]:
-        keep = ("HOME", "LANG", "LC_ALL", "HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE",
+        keep = ("HOME", "LANG", "LC_ALL", "SYSTEMROOT", "SystemRoot", "TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "COMSPEC", "PATHEXT",
+                "NUMBER_OF_PROCESSORS", "MONTAJOR_BASH", "MSYS", "CHERE_INVOKING", "HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE",
                 "NODE_EXTRA_CA_CERTS", "GEMINI_API_KEY", "HF_HOME", "MONTAJOR_BROWSER", "MONTAJOR_WHISPER_MODEL", "MONTAJOR_MODELS",
                 "MONTAJOR_BUNDLE_DIR", "MONTAJOR_GEMINI_MODEL", "MONTAJOR_PYTHON")
         env = {k: os.environ[k] for k in keep if k in os.environ}
         # Maxfiy kalitlar (Claude, Telegram) buyruq muhitiga ATAYLAB berilmaydi.
         env.update(
-            PATH=f"{TOOLKIT_BIN}:{os.environ.get('PATH', '/usr/local/bin:/usr/bin:/bin')}",
+            PATH=f"{TOOLKIT_BIN}{os.pathsep}{os.environ.get('PATH', '/usr/local/bin:/usr/bin:/bin')}",
             TZ="Asia/Tashkent",
             PYTHONUNBUFFERED="1",
+            PYTHONIOENCODING="utf-8",
+            PYTHONUTF8="1",
             GLOG_minloglevel="2",
+            HF_HUB_DISABLE_XET="1",  # nutq modeli oddiy HTTP bilan yuklanadi (qo'shimcha xostlarsiz)
+            HF_HUB_DISABLE_TELEMETRY="1",
             TF_CPP_MIN_LOG_LEVEL="3",
             MONTAJOR_JOB=str(self.root),
+            MONTAJOR_TOOLKIT=str(APP / "toolkit"),
+            PYTHONPATH=str(APP / "toolkit"),
         )
         env.setdefault("LANG", "C.UTF-8")
         env.setdefault("HOME", str(self.root))
@@ -156,9 +178,11 @@ class Executor:
             return "command bo'sh", True
         self.job.log(f"$ {cmd[:2000]}")
         t0 = time.time()
+        # Alohida jarayon guruhi: to'xtatilganda butun daraxt (ffmpeg, node, brauzer) birga o'chadi
+        group: dict[str, Any] = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if WINDOWS else {"start_new_session": True}
         proc = await asyncio.create_subprocess_exec(
-            "bash", "-c", cmd, cwd=self.root, env=self._env(), stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, start_new_session=True,
+            find_bash(), "-c", cmd, cwd=self.root, env=self._env(), stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, **group,
         )
         self._proc = proc
         chunks: list[str] = []
@@ -211,8 +235,11 @@ class Executor:
         p = self._proc
         if p and p.returncode is None:
             try:
-                os.killpg(p.pid, signal.SIGKILL)
-            except ProcessLookupError:
+                if WINDOWS:
+                    subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+                else:
+                    os.killpg(p.pid, signal.SIGKILL)
+            except (ProcessLookupError, OSError):
                 pass
 
     # ------------------------------------------------------------ matn muharriri
@@ -328,6 +355,15 @@ class Executor:
         if cap:
             await self.io.progress("📝 Instagram uchun matn:\n\n" + cap)
         self.delivered.append(video.name)
+        # Nusxa kompyuterdagi natija papkasiga ham tushadi (Telegram siqmagan asl fayl)
+        try:
+            self.cfg.out_dir.mkdir(parents=True, exist_ok=True)
+            for f in (video, master):
+                if f:
+                    shutil.copyfile(f, self.cfg.out_dir / f.name)
+            notes.append(f"Nusxa: {self.cfg.out_dir}")
+        except OSError as e:
+            notes.append(f"(natija papkasiga nusxa olinmadi: {e})")
         return " | ".join(notes) + " Endi yakuniy javobni yozing (natija, o'zgarishlar, nimani tekshirdingiz, noaniq qolgan narsa).", False
 
     async def remember_(self, a: dict) -> ToolResult:

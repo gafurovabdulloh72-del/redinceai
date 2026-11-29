@@ -1,0 +1,7 @@
+# Skriptlar har tizimda LF bilan (Windows'da ham bash/python buzilmasin); faqat .bat — CRLF
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ttf binary
+*.task binary
+*.png binary
+*.jpg binary

@@ -33,6 +33,7 @@ HELP = (
     "/toxta — joriy ishni to'xtatish\n"
     "/qoidalar — agent eslab qolgan qoidalar\n"
     "/musiqa — musiqa kutubxonasi\n"
+    "/papka — kompyuterdagi «kirish» papkasiga tashlangan fayllarni olish (katta videolar uchun)\n"
     "/xarajat — oxirgi loyihaning API xarajati\n"
     "/id — Telegram ID"
 )
@@ -109,9 +110,9 @@ class TelegramIO:
         if size > cfg.max_upload:
             raise ValueError(
                 f"{path.name} {_mb(size)} — Telegram chegarasi {_mb(cfg.max_upload)} dan katta. "
-                + ("" if cfg.local_api else "Bot hozir Telegram bulutida ishlayapti (50 MB chegara). Shu chegaraga sig'adigan nusxa tayyorlang "
+                + ("" if cfg.big_files else "Bot hozir oddiy rejimda ishlayapti (50 MB chegara). Shu chegaraga sig'adigan nusxa tayyorlang "
                    "(masalan `ffmpeg -i … -c:v libx264 -crf 22 -maxrate 6M -bufsize 12M -c:a aac -b:a 192k`) va foydalanuvchiga to'liq sifat uchun "
-                   "o'z Bot API serverini yoqish kerakligini ayting.")
+                   "katta fayl rejimini yoqish kerakligini (.env ga TELEGRAM_API_ID / TELEGRAM_API_HASH) ayting. To'liq fayl kompyuterdagi natija papkasida.")
             )
         extra: dict = {}
         if kind == "video":
@@ -131,7 +132,12 @@ class TelegramIO:
 class Bot:
     def __init__(self, cfg: Config):
         self.cfg = cfg
-        self.tg = Telegram(cfg.bot_token, cfg.api_base, cfg.local_api)
+        if cfg.transport == "mtproto":
+            from .mtproto import MTProtoTelegram  # faqat kerak bo'lganda yuklanadi (telethon)
+
+            self.tg = MTProtoTelegram(cfg)
+        else:
+            self.tg = Telegram(cfg.bot_token, cfg.api_base, cfg.local_api)
         self.store = JobStore(cfg)
         self.state_path = cfg.data / "state.json"
         self.state: dict = {"owner": None, "offset": None}
@@ -177,11 +183,13 @@ class Bot:
             await self.tg.call("setMyCommands", commands=[
                 {"command": "yangi", "description": "Yangi loyiha"}, {"command": "holat", "description": "Hozir nima bo'lyapti"},
                 {"command": "toxta", "description": "Ishni to'xtatish"}, {"command": "qoidalar", "description": "Eslab qolingan qoidalar"},
-                {"command": "musiqa", "description": "Musiqa kutubxonasi"}, {"command": "xarajat", "description": "API xarajati"},
+                {"command": "musiqa", "description": "Musiqa kutubxonasi"}, {"command": "papka", "description": "Kompyuterdagi papkadan fayl olish"},
+                {"command": "xarajat", "description": "API xarajati"},
                 {"command": "yordam", "description": "Qo'llanma"}])
         except TelegramError as e:
             log.warning("sozlash: %s", e)
-        mode = "o'z Bot API serveri — 2 GB gacha fayl" if self.cfg.local_api else "Telegram buluti — 20 MB qabul / 50 MB yuborish"
+        mode = {"local": "o'z Bot API serveri — 2 GB gacha fayl", "mtproto": "to'g'ridan-to'g'ri ulanish — 2 GB gacha fayl",
+                "cloud": "oddiy rejim — 20 MB qabul / 50 MB yuborish"}[self.cfg.transport]
         log.info("Bot @%s ishga tushdi (%s). Model: %s", me.get("username"), mode, self.cfg.model)
         # Uzilib qolgan ishlar
         for d in sorted(self.cfg.jobs_dir.iterdir()) if self.cfg.jobs_dir.exists() else []:
@@ -314,6 +322,8 @@ class Bot:
             await self.say(chat, ("🎵 Musiqa kutubxonasi:\n" + "\n".join(f"• {n}" for n in files) if files else "🎵 Kutubxona bo'sh.")
                            + "\n\nQo'shish: audio faylni yuboring va «🎵 Kutubxonaga saqlash» ni bosing. Faqat Content ID da'vosi bermaydigan "
                              "(litsenziyasi aniq) musiqa. Kutubxona bo'sh bo'lsa agent musiqani o'zi sintez qiladi.")
+        elif cmd == "/papka":
+            await self._take_folder(chat)
         elif cmd == "/xarajat":
             j = self.agent.job if self.agent and self.task and not self.task.done() else self.last
             if not j:
@@ -324,6 +334,30 @@ class Bot:
                                      f"so'rovlar {u['turns']} · kirish {u['in']:,} · keshdan {u['cache_read']:,} · chiqish {u['out']:,} token")
         else:
             await self.say(chat, "Bunday buyruq yo'q. /yordam")
+
+    async def _take_folder(self, chat: int) -> None:
+        """Bot ishlayotgan kompyuterdagi «kirish» papkasidan fayllarni qoralamaga oladi (Telegram orqali yuklash shart emas)."""
+        drop = self.cfg.drop_dir
+        drop.mkdir(parents=True, exist_ok=True)
+        files = sorted(p for p in drop.iterdir() if p.is_file() and not p.name.startswith("."))
+        if not files:
+            await self.say(chat, f"📂 Papka bo'sh: {drop}\nVideo/b-roll/musiqa fayllarini shu papkaga tashlang va yana /papka yuboring.")
+            return
+        if self.task and not self.task.done():
+            await self.say(chat, "Hozir ish ketyapti — u tugagach /papka yuboring.")
+            return
+        job = self.draft or self.store.create(chat)
+        self.draft = job
+        for f in files:
+            dest = job.inbox / safe_name(f.name)
+            if dest.exists():
+                dest = job.inbox / f"{int(time.time())}_{safe_name(f.name)}"
+            await asyncio.to_thread(shutil.move, str(f), str(dest))
+            job.files.append({"name": dest.name, "kind": _kind_of(dest.name, "document"), "size": dest.stat().st_size})
+        job.save()
+        if self._summary:
+            self._summary.cancel()
+        self._summary = asyncio.create_task(self._draft_summary(chat))
 
     def _status_text(self) -> str:
         if self.task and not self.task.done() and self.agent:
@@ -340,8 +374,9 @@ class Bot:
     async def _on_media(self, chat: int, media: dict, caption: str) -> None:
         cfg = self.cfg
         if media["size"] > cfg.max_download:
-            tip = "" if cfg.local_api else ("\n\nBot hozir Telegram bulutida ishlayapti — u botlarga 20 MB dan katta faylni bermaydi. "
-                                             "Katta fayllar uchun o'z Bot API serverini yoqing (qo'llanma: docs/MONTAJOR.md → «2 GB gacha fayllar»).")
+            tip = "" if cfg.big_files else ("\n\nBot hozir oddiy rejimda — Telegram botlarga 20 MB dan katta faylni bermaydi. Katta fayl rejimi uchun "
+                                            ".env ga TELEGRAM_API_ID va TELEGRAM_API_HASH yozing (my.telegram.org). Yoki faylni kompyuterdagi "
+                                            f"{cfg.drop_dir} papkasiga tashlab, /papka yuboring.")
             await self.say(chat, f"⚠️ {media['name']} — {_mb(media['size'])}, chegara {_mb(cfg.max_download)}.{tip}")
             return
         running = bool(self.task and not self.task.done() and self.agent)
@@ -496,7 +531,8 @@ class Bot:
             lines.append("Fayl yuborilmagan.")
         music = sorted(p.name for p in self.cfg.music_dir.iterdir() if p.is_file()) if self.cfg.music_dir.exists() else []
         lines.append("Musiqa kutubxonasi (" + str(self.cfg.music_dir) + "): " + (", ".join(music) if music else "bo'sh (kerak bo'lsa `mt music` bilan sintez qiling)"))
-        lines.append("Telegram fayl chegarasi: " + ("2 GB (o'z Bot API serveri)" if self.cfg.local_api else "yuborish 50 MB (bulut rejimi)"))
+        lines.append("Telegram fayl chegarasi: " + ("2 GB" if self.cfg.big_files else "yuborish 50 MB (oddiy rejim)")
+                     + f". Tayyor video nusxasi kompyuterda ham saqlanadi: {self.cfg.out_dir}")
         brief = " | ".join(job.brief) if job.brief else None
         if text:
             brief = f"{brief} | {text}" if brief else text

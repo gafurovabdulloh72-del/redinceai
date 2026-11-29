@@ -5,10 +5,11 @@ import math
 import shutil
 from pathlib import Path
 
-from .common import die, ffmpeg, info, jdump, jload, tc
+from .common import die, ffmpeg, has_filter, info, jdump, jload, label_font, tc
 
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif"}
 HDR_TRC = {"arib-std-b67", "smpte2084"}
+TONEMAP = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv"
 
 
 def cmd_probe(args) -> None:
@@ -28,7 +29,7 @@ def cmd_probe(args) -> None:
 
 def cmd_sheet(args) -> None:
     """1 fps (yoki berilgan qadam) kontakt-varaq: har kadr ostida vaqt."""
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
 
     src = args.file
     i = info(src)
@@ -49,10 +50,7 @@ def cmd_sheet(args) -> None:
         die("kadr chiqmadi")
     cols = 8 if vertical else 5
     per = cols * (3 if vertical else 5)
-    try:
-        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 18)
-    except OSError:
-        font = ImageFont.load_default()
+    font = label_font(18)
     sheets = []
     for s in range(0, len(frames), per):
         chunk = frames[s : s + per]
@@ -119,8 +117,11 @@ def cmd_prep(args) -> None:
     Path("audio").mkdir(exist_ok=True)
 
     vf = []
-    if i.get("color_transfer") in HDR_TRC:
-        vf.append("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv")
+    hdr = i.get("color_transfer") in HDR_TRC
+    if hdr and has_filter("zscale"):
+        vf.append(TONEMAP)
+    elif hdr:
+        print("DIQQAT: manba HDR, lekin bu ffmpeg'da zscale yo'q — ranglar biroz xira chiqishi mumkin (kadrni tekshiring).")
     cx, cy = args.crop_x, args.crop_y
     vf += [
         f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos",
@@ -244,8 +245,8 @@ def cmd_broll(args) -> None:
             continue
         dst = out / f"{k:02d}.mp4"
         vf = "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920,unsharp=5:5:0.6:5:5:0.0,setsar=1,format=yuv420p"
-        if i.get("color_transfer") in HDR_TRC:
-            vf = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv," + vf
+        if i.get("color_transfer") in HDR_TRC and has_filter("zscale"):
+            vf = TONEMAP + "," + vf
         ffmpeg(["-i", str(src), "-vf", vf, "-an", "-c:v", "libx264", "-crf", "15", "-preset", "fast", "-g", "30", str(dst)])
         orient = "yotiq→markazdan kesildi" if i["width"] > i["height"] else "tik"
         print(f"  {dst} — {i['duration']}s, asl {i['width']}×{i['height']} {i['fps']}fps ({orient}) ← {src.name}")

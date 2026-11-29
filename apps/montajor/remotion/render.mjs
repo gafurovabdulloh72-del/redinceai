@@ -94,11 +94,21 @@ async function getBundle() {
   return dir;
 }
 
+/** Remotion o'zi yuklagan Headless Shell haqiqatan bormi (yarim yuklangan papka hisobga olinmaydi). */
+function hasOwnBrowser(dir, depth) {
+  if (depth > 5 || !fs.existsSync(dir)) return false;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.isFile() && /^(chrome-headless-shell|headless_shell)(\.exe)?$/.test(e.name)) return true;
+    if (e.isDirectory() && hasOwnBrowser(path.join(dir, e.name), depth + 1)) return true;
+  }
+  return false;
+}
+
 /** Brauzer: MONTAJOR_BROWSER → Remotion'ning o'z Headless Shell'i → tizimdagi Chromium → yuklab olish. */
 async function getBrowserExecutable() {
   const forced = process.env.MONTAJOR_BROWSER;
   if (forced) return forced;
-  if (fs.existsSync(path.join(here, "node_modules/.remotion/chrome-headless-shell"))) return null;
+  if (hasOwnBrowser(path.join(here, "node_modules/.remotion"), 0)) return null;
   for (const root of ["/opt/pw-browsers", "/ms-playwright"]) {
     if (!fs.existsSync(root)) continue;
     for (const dir of fs.readdirSync(root).filter((d) => d.startsWith("chromium_headless_shell")).sort().reverse()) {

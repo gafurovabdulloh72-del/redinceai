@@ -61,7 +61,7 @@ def cmd_render(args) -> None:
             die(f"bo'lak {k + 1} render bo'lmadi:\n{err[-2000:]}")
         tmp.rename(f)
     lst = chunks_dir / "list.txt"
-    lst.write_text("".join(f"file '{f.resolve()}'\n" for f in files))
+    lst.write_text("".join(f"file '{f.resolve().as_posix()}'\n" for f in files), encoding="utf-8")
     raw = out / "video_raw.mp4"
     ffmpeg(["-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", "-movflags", "+faststart", str(raw)])
     i = info(raw)

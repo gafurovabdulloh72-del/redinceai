@@ -6,7 +6,7 @@ import math
 import subprocess
 from pathlib import Path
 
-from .common import DISSOLVE, REMOTION, die, load_plan, tc
+from .common import DISSOLVE, REMOTION, die, label_font, load_plan, tc
 
 
 def auto_times(plan: dict, limit: int = 48) -> list[float]:
@@ -36,12 +36,9 @@ def auto_times(plan: dict, limit: int = 48) -> list[float]:
 
 
 def make_sheets(files: list[tuple[float, str]], out_dir: Path, name: str, cols: int = 4, tw: int = 360) -> list[str]:
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
 
-    try:
-        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 22)
-    except OSError:
-        font = ImageFont.load_default()
+    font = label_font(22)
     per = cols * 2
     sheets = []
     for s in range(0, len(files), per):

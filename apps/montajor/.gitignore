@@ -7,3 +7,5 @@ remotion/node_modules/
 remotion/.bundle/
 toolkit/models/
 tests/_tmp/
+.portable/
+tests/_tmp_mt/

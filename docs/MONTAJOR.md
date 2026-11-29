@@ -17,28 +17,41 @@ MediaPipe, Remotion). Siz Telegram botga video yuborasiz — u tayyor, tekshiril
 Hozircha **yo'q** (ulanmagan): Higgsfield/Seedance, ElevenLabs, Gemini generatsiyasi, Instagram'ga joylash, Premiere/After Effects;
 katalogdagi PRO PACK 01–04 va NEON N2/N4–N9/N11 effektlari. Agent bularni so'rasangiz ochiq aytadi.
 
-## O'rnatish (bir marta)
-Kerak: doim yoniq turadigan server yoki kompyuter (kamida 4 yadro / 8 GB xotira / 40 GB disk) va Docker.
+## Ishga tushirish — A) oddiy kompyuterda, hech narsa o'rnatmasdan (ko'chma variant)
+Kompyuterga hech narsa o'rnatilmaydi: Python, kutubxonalar, ffmpeg, Node, render brauzeri, bash va modellar **bitta papka ichiga**
+yuklanadi (`.portable/`), admin huquqi kerak emas. Papkani o'chirsangiz — iz qolmaydi. Kerak: Windows 10/11 64-bit (yoki macOS/Linux),
+internet, ~8 GB joy; Core i5 / 16 GB yetarli.
 
-1. **Claude API kaliti** — platform.claude.com → API keys.
-2. **Yangi bot** — Telegram'da @BotFather → `/newbot` → token. Montajor uchun ALOHIDA bot oching (sayt botini ishlatmang:
-   bitta botni ikki dastur baravar tinglay olmaydi).
-3. **2 GB gacha fayllar uchun** — my.telegram.org → «API development tools» → `api_id` va `api_hash`.
-   (Telegram oddiy botlarga 20 MB dan katta faylni bermaydi. Shuning uchun to'plam ichida Telegram'ning rasmiy Bot API serveri
-   o'zimizda ishlaydi — chegara 2 GB ga ko'tariladi.)
-4. Serverda:
+1. GitHub → repo → **Releases** → «Montajor — ko'chma variant» → `montajor.zip` ni yuklab oling.
+2. Qisqa manzilga oching: `C:\montajor` (uzun manzilda Windows xato beradi).
+3. `Montajor.bat` ni ikki marta bosing (Windows ogohlantirsa: More info → Run anyway). Birinchi marta 10–20 daqiqa yuklaydi.
+4. So'ralganda 4 ta qiymatni joylashtiring:
+   - Claude API kaliti — platform.claude.com → API keys;
+   - bot tokeni — Telegram'da @BotFather → `/newbot` (montajor uchun ALOHIDA bot; sayt botini ishlatmang);
+   - `api_id` va `api_hash` — my.telegram.org → «API development tools» (2 GB gacha fayl uchun; bot Telegram'ga to'g'ridan-to'g'ri
+     ulanadi). O'tkazib yuborsangiz — 20 MB gacha; kattasini `data\kirish` papkasiga tashlab, botga `/papka` yuborasiz.
+5. «Bot ishga tushdi» chiqqach — botga `/start`. Birinchi yozgan odam egasi bo'ladi.
+
+Bot shu oyna ochiq va kompyuter yoniq (uxlamagan) paytda ishlaydi; o'chiq paytda yuborilgan xabarlar yoqilganda qayta ishlanadi.
+Tayyor videolar nusxasi `data\natija` da, jurnal `data\montajor.log`, sozlama `.env`. Qisqa qo'llanma: papkadagi `OQING.txt`.
+Bu variant har o'zgarishda GitHub'da Windows va Linux mashinalarida avtomatik sinaladi (`.github/workflows/montajor.yml`).
+
+## Ishga tushirish — B) serverda (Docker)
+Doim yoniq server (kamida 4 yadro / 8 GB / 40 GB) bo'lsa. 2 GB fayl uchun to'plam ichida Telegram'ning rasmiy Bot API serveri ishlaydi.
+
+1. Claude API kaliti, yangi bot tokeni, `api_id`/`api_hash` (yuqoridagidek).
+2. Serverda:
    ```bash
    cd apps/montajor
    ```
    ```bash
    cp .env.example .env
    ```
-   `.env` ni oching va 1–3 banddagi qiymatlarni yozing, so'ng:
+   `.env` ni to'ldiring, so'ng:
    ```bash
    docker compose up -d --build
    ```
-   Birinchi yig'ish 5–10 daqiqa. Birinchi transkriptda nutq modeli (1,6 GB) bir marta yuklanadi.
-5. Botga `/start` yuboring — birinchi yozgan odam egasi bo'ladi, bot boshqalarga xizmat qilmaydi.
+3. Botga `/start` yuboring.
 
 Yangilash: `git pull` → `docker compose up -d --build`. Jurnal: `docker compose logs -f montajor`.
 
@@ -48,7 +61,7 @@ Yangilash: `git pull` → `docker compose up -d --build`. Jurnal: `docker compos
 3. Savol bersa — tugmani bosing yoki javob yozing. Ish davomida yozgan xabaringizni ham ko'radi.
 4. Tayyor video + Instagram matni keladi. Tuzatish kerak bo'lsa — yozing.
 
-Buyruqlar: `/yangi` · `/holat` · `/toxta` · `/qoidalar` · `/musiqa` · `/xarajat` · `/yordam`.
+Buyruqlar: `/yangi` · `/holat` · `/toxta` · `/qoidalar` · `/musiqa` · `/papka` · `/xarajat` · `/yordam`.
 Musiqa kutubxonasi: audio yuboring → «🎵 Kutubxonaga saqlash».
 
 ## Xarajat va tezlik
@@ -60,7 +73,9 @@ Musiqa kutubxonasi: audio yuboring → «🎵 Kutubxonaga saqlash».
 ## Tuzilishi
 ```
 apps/montajor/
-  montajor/        bot.py (Telegram) · agent.py (Claude tsikli) · tools.py (asboblar) · prompt.py · jobs.py · telegram.py
+  Montajor.bat     ko'chma ishga tushirgich (Windows); montajor.sh / Montajor.command — Linux / macOS
+  portable/        boot.py — hamma narsani papka ichiga yuklab, botni yoqadi
+  montajor/        bot.py (Telegram) · agent.py (Claude tsikli) · tools.py (asboblar) · telegram.py (Bot API) · mtproto.py (to'g'ridan-to'g'ri ulanish)
   prompts/         tizim.md (agent ko'rsatmasi) · asboblar.md (buyruqlar, plan.json, retseptlar) · bilim.md (Abdulloh bilim kitobi)
   toolkit/         `mt` buyruqlari: prep, transcribe, face, check, stills, render, sfx, mix, finish, qc, shots, beats, captions…
   remotion/        render dvigateli (kartalar, kamera, b-roll, subtitr) — plan.json dan kadr/video chiqaradi

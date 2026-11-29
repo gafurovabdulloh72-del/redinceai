@@ -1,0 +1,5 @@
+# Ko'chma variant uchun qo'shimcha: Telegram'ga to'g'ridan-to'g'ri ulanish, ffmpeg va Node (hammasi papka ichida)
+telethon>=1.40,<2
+cryptg>=0.5
+static-ffmpeg>=2.13
+nodejs-wheel-binaries>=22,<23

@@ -1,0 +1,74 @@
+name: Montajor (ko'chma variant)
+
+# apps/montajor o'zgarganda: ko'chma ishga tushirgich Windows va Linux'da boshidan oxirigacha sinaladi
+# (soxta Telegram + soxta Claude + HAQIQIY montaj asboblari), keyin tayyor zip Releases'ga qo'yiladi.
+on:
+  push:
+    branches: [main, claude/confident-fermi-kihkc0]
+    paths: ["apps/montajor/**", ".github/workflows/montajor.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: montajor-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sinov:
+    name: Sinov (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux kutubxonalari (yuz aniqlash va render brauzeri uchun)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgles2 libgl1
+
+      - name: Ko'chma sinov (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        working-directory: apps/montajor
+        env:
+          MONTAJOR_NOPAUSE: "1"
+        run: Montajor.bat --sinov
+
+      - name: Ko'chma sinov (Linux)
+        if: runner.os == 'Linux'
+        working-directory: apps/montajor
+        run: ./montajor.sh --sinov
+
+      - name: Jurnallar (xato bo'lsa)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jurnal-${{ matrix.os }}
+          path: |
+            apps/montajor/tests/_tmp/data/jobs/**/.agent/
+            apps/montajor/tests/_tmp/data/jobs/**/*.json
+            apps/montajor/tests/_tmp/data/jobs/**/kadrlar/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  zip:
+    name: Zip → Releases
+    needs: sinov
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Zip yig'ish
+        run: git archive --format=zip --prefix=montajor/ -o montajor.zip "HEAD:apps/montajor"
+      - name: Releases'ga qo'yish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete montajor-kochma --yes --cleanup-tag || true
+          gh release create montajor-kochma montajor.zip --target "$GITHUB_SHA" --prerelease \
+            --title "Montajor — ko'chma variant" \
+            --notes "montajor.zip ni yuklab, C:\\montajor ga oching va Montajor.bat ni ishga tushiring. Qo'llanma: papka ichidagi OQING.txt"
