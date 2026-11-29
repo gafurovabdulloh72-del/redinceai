@@ -1,0 +1,7 @@
+.venv
+data
+.env
+**/__pycache__
+remotion/node_modules
+toolkit/models
+tests/_tmp

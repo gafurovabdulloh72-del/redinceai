@@ -1,0 +1,9 @@
+.venv/
+data/
+.env
+__pycache__/
+*.pyc
+remotion/node_modules/
+remotion/.bundle/
+toolkit/models/
+tests/_tmp/

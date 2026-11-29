@@ -7,7 +7,7 @@ name: Ilovalar (Android + kompyuter)
 on:
   push:
     branches: [main, claude/quirky-volta-tzlqwh]
-    paths: ["apps/**", ".github/workflows/apps.yml"]
+    paths: ["apps/android/**", "apps/desktop/**", "apps/scripts/**", ".github/workflows/apps.yml"]
     tags: ["app-v*"]
   workflow_dispatch:
     inputs:

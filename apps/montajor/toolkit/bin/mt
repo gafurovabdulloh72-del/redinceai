@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Montajor asboblari. Joriy papka = loyiha papkasi bo'lishi kerak.
+HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+PY="${MONTAJOR_PYTHON:-python3}"
+PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m mt "$@"

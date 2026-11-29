@@ -1,0 +1,32 @@
+# Montajor agent — alohida xizmat (saytdan mustaqil). Ishga tushirish:
+#   cp .env.example .env  →  to'ldirish  →  docker compose up -d --build
+# tgapi — Telegram'ning rasmiy Bot API serveri (o'zimizda): fayl chegarasini 20 MB dan 2 GB ga ko'taradi.
+services:
+  montajor:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TELEGRAM_API_BASE: http://tgapi:8081
+      MONTAJOR_DATA: /data
+    volumes:
+      - ./data:/data
+      # Bot API serveri qabul qilgan fayllar shu yerdan o'qiladi (yo'l ikki konteynerda bir xil bo'lishi shart)
+      - tgapi_data:/var/lib/telegram-bot-api:ro
+    depends_on:
+      - tgapi
+    # Render og'ir: kamida 4 yadro / 8 GB tavsiya etiladi
+    shm_size: "1gb"
+
+  tgapi:
+    image: aiogram/telegram-bot-api:latest
+    restart: unless-stopped
+    environment:
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID:?my.telegram.org dan olingan api_id ni .env ga yozing}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH:?my.telegram.org dan olingan api_hash ni .env ga yozing}
+      TELEGRAM_LOCAL: "1"
+    volumes:
+      - tgapi_data:/var/lib/telegram-bot-api
+
+volumes:
+  tgapi_data:
