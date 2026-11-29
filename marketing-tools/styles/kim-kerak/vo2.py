@@ -3,8 +3,9 @@ import json, os, pathlib, sys, wave, numpy as np
 import vo as V
 SPK = {"c": ("Mijoz", "Kore"), "d": ("Dizayner", "Charon")}
 cp = pathlib.Path(sys.argv[1]); c = json.loads(cp.read_text())
-texts = [L.get("say", L["text"]) for L in c["lines"]]
-script = "\n".join(f"{SPK[L['who']][0]}: {t}" for L, t in zip(c["lines"], texts))
+idx = [i for i, L in enumerate(c["lines"]) if L.get("text")]  # bo'sh qatorlar (hold) ovozsiz
+texts = [c["lines"][i].get("say", c["lines"][i]["text"]) for i in idx]
+script = "\n".join(f"{SPK[c['lines'][i]['who']][0]}: {t}" for i, t in zip(idx, texts))
 V.STYLE = ""
 orig = V.tts
 def tts_multi(text):
@@ -25,7 +26,7 @@ def tts_multi(text):
 take = tts_multi(script)
 segs, lens = V.split_take(take, texts); print("  bo'laklar:", [float(x) for x in lens])
 vo = {}
-for i, seg in enumerate(segs):
+for i, seg in zip(idx, segs):
     f = V.VO / f"{c['topic']}-l{i}.wav"
     w = wave.open(str(f), "wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(V.SR)
     w.writeframes((np.clip(seg, -1, 1) * 32767).astype(np.int16).tobytes()); w.close()
