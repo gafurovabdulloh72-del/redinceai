@@ -3,6 +3,8 @@
 set -e
 cd "$(dirname "$0")"
 export UV_CACHE_DIR="$PWD/.portable/uv-cache" UV_PYTHON_INSTALL_DIR="$PWD/.portable/python" UV_NO_CONFIG=1
+# Tizimdagi Python ishlatilmaydi — o'zimizniki papka ichiga yuklanadi
+export UV_PYTHON_PREFERENCE="${UV_PYTHON_PREFERENCE:-only-managed}"
 mkdir -p .portable
 if [ ! -x .portable/uv/uv ]; then
   case "$(uname -s)-$(uname -m)" in

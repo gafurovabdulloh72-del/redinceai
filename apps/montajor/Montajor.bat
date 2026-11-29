@@ -6,6 +6,8 @@ cd /d "%~dp0"
 set "UV_CACHE_DIR=%CD%\.portable\uv-cache"
 set "UV_PYTHON_INSTALL_DIR=%CD%\.portable\python"
 set "UV_NO_CONFIG=1"
+rem Tizimdagi Python ishlatilmaydi - o'zimizniki papka ichiga yuklanadi
+set "UV_PYTHON_PREFERENCE=only-managed"
 set "PYTHONUTF8=1"
 if not exist ".portable" mkdir ".portable"
 if not exist ".portable\uv\uv.exe" (
