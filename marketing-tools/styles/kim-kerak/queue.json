@@ -8,9 +8,7 @@
   "dokon",
   "youtube",
   "pov-ertaga",
-  "pov-bepul",
-  "oquv",
-  "podkast"
+  "pov-bepul"
  ],
  "posted": {
   "resto": {
@@ -50,5 +48,9 @@
   "pov-narx": 293,
   "dokon": 294,
   "youtube": 295
- }
+ },
+ "paused": [
+  "oquv",
+  "podkast"
+ ]
 }

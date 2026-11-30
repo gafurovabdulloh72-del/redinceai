@@ -9,7 +9,7 @@ html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#fbf8ef
 // «POV: ijodkor» seriyasi: mijoz (chapda) va ijodkor (o'ngda) dialogi, ikki ovoz, nutq pufakchalari, lip-sync.
 // CFG: {topic, title1, title2, lines:[{who:'c'|'d', text, say?, rev?, mood?}], counter?:{label}, client:{body,hair,prop}, designer:{body,hair,prop},
 //       end1, end2, sub1, sub2, vo:{l0:{file,dur,env},...}}
-let LT=[], TEND, DUR; const T_TITLE=.1;
+let LT=[], TEND, DUR; const T_TITLE=-.35; // ilgak: sarlavha birinchi kadrdanoq to'liq ko'rinadi
 function wrap(text, max){ const w=text.split(' '); const out=[]; let cur='';
   for(const x of w){ if((cur+' '+x).trim().length>max){ out.push(cur.trim()); cur=x; } else cur+=' '+x; } if(cur.trim()) out.push(cur.trim()); return out; }
 function bubble(t, i){
@@ -76,7 +76,7 @@ window.setup=()=>{
     if(L.mood==='shock') ev(t,'stamp'); if(L.mood==='dead'){ ev(t+.6,'impact',{g:.7}); ev(t+.15,'whoosh'); }
     t+= (v?v.dur:(L.hold||1.4)) + (L.pause!=null?L.pause:.35); });
   TEND=t+.2; DUR=TEND+2.9;
-  ev(0,'bed',{bpm:96}); ev(T_TITLE,'whoosh'); ev(TEND,'whip'); ev(TEND+1.0,'impact',{g:.5});
+  ev(0,'bed',{bpm:96}); ev(0,'whoosh'); ev(TEND,'whip'); ev(TEND+1.0,'impact',{g:.5});
   window.DUR=DUR; window.EVENTS=EVENTS.sort((a,b)=>a.t-b.t);
 };
 window.renderAt=(t)=>{
