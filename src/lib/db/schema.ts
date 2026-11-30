@@ -3372,6 +3372,13 @@ export const articles = sqliteTable(
     /** Qoralama (false) sitemap/ro'yxat/sahifada ko'rinmaydi — faqat admin */
     isPublished: integer("is_published", { mode: "boolean" }).notNull().default(false),
     publishedAt: integer("published_at", { mode: "timestamp_ms" }),
+    /** HAMJAMIYAT MAQOLALARI (2026-11-30): heshteglar (≤5, kichik harf) — /blog?teg= filtri */
+    tags: text("tags", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
+    /** Foydalanuvchi maqolasi moderatsiyasi: null (admin yozgan / e'lon qilingan) | pending | rejected */
+    reviewState: text("review_state"),
+    /** Rad etish sababi — muallifga ko'rsatiladi */
+    reviewNote: text("review_note"),
+    viewsCount: integer("views_count").notNull().default(0),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
@@ -3379,7 +3386,7 @@ export const articles = sqliteTable(
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
   },
-  (t) => [uniqueIndex("articles_slug_uq").on(t.slug), index("articles_pub_idx").on(t.isPublished, t.publishedAt)],
+  (t) => [index("articles_author_idx").on(t.authorId), uniqueIndex("articles_slug_uq").on(t.slug), index("articles_pub_idx").on(t.isPublished, t.publishedAt)],
 );
 export type Article = typeof articles.$inferSelect;
 

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, Bookmark, Briefcase, BriefcaseBusiness, Clapperboard, Compass, CreditCard, GraduationCap, HelpCircle, Home, Info, LayoutDashboard, LogOut, Map, Menu, MessageCircle, MessagesSquare, PlusSquare, Search, UserRound, Users, UsersRound, type LucideIcon, Crown, Trophy} from "lucide-react";
+import { Bell, Bookmark, Briefcase, BriefcaseBusiness, Clapperboard, Compass, CreditCard, GraduationCap, HelpCircle, Home, Info, LayoutDashboard, LogOut, Map, Menu, MessageCircle, MessagesSquare, PlusSquare, Search, UserRound, Users, UsersRound, type LucideIcon, Crown, Trophy, Newspaper} from "lucide-react";
 import { Avatar } from "@/components/ui";
 import { usePresence } from "@/components/motion/usePresence";
 import { useLocale } from "@/components/i18n/LocaleProvider";
@@ -216,6 +216,7 @@ export function Sidebar({ user, unread = 0, dmUnread = 0, groupsUnread = 0 }: { 
                 <MoreItem href="/jamoalar" icon={UsersRound} label={tr(til, SHELL.nav.groups)} />
                 <MoreItem href="/konkurs" icon={Trophy} label={tr(til, SHELL.nav.contest)} />
                 <MoreItem href="/savollar" icon={MessagesSquare} label={tr(til, SHELL.nav.qa)} />
+                <MoreItem href="/blog" icon={Newspaper} label={til === "ru" ? "Статьи" : "Maqolalar"} />
                 <MoreItem href="/narxlar" icon={CreditCard} label={tr(til, SHELL.nav.prices)} />
                 <MoreItem href="/yordam" icon={HelpCircle} label={tr(til, SHELL.footer.help)} />
                 <MoreItem href="/haqida" icon={Info} label={tr(til, SHELL.nav.about)} />

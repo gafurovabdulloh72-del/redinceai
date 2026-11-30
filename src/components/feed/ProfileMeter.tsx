@@ -21,6 +21,28 @@ export function CompletionRing({ pct, size = 48, stroke = 5, label }: { pct: num
   );
 }
 
+/** Profil darajasi (2026-11-30, o'yin uslubi): har 20% — yangi daraja, 5/5 = profil to'liq */
+const LEVELS = [
+  { uz: "Yangi", ru: "Новичок" },
+  { uz: "Boshlovchi", ru: "Начинающий" },
+  { uz: "Faol", ru: "Активный" },
+  { uz: "Ishonchli", ru: "Надёжный" },
+  { uz: "Professional", ru: "Профессионал" },
+  { uz: "To'liq", ru: "Полный" },
+] as const;
+export function profileLevel(pct: number): { n: number; name: { uz: string; ru: string } } {
+  const n = Math.max(0, Math.min(5, Math.floor(pct / 20)));
+  return { n, name: LEVELS[n] };
+}
+function LevelChip({ pct, til }: { pct: number; til: Locale }) {
+  const l = profileLevel(pct);
+  return (
+    <span className="shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-bold tabular-nums text-accent" title={til === "ru" ? "Каждые 20% — новый уровень" : "Har 20% — yangi daraja"}>
+      {til === "ru" ? "Ур." : "Daraja"} {l.n}/5 · {tr(til, l.name)}
+    </span>
+  );
+}
+
 /**
  * Profil tayyorligi kartasi (Zeigarnik effekti: tugallanmagan ish ko'rinib turadi). Ma'lumot — `profileCompletion()`
  * (lib/profile/completion.ts, mutaxassis va mijoz uchun bir xil manba). 100% bo'lsa chizilmaydi.
@@ -36,7 +58,10 @@ export function ProfileMeter({ data, til, className, compact = false }: { data: 
       <div className={cn("card m-flat flex items-center gap-3 p-3", className)} role="status" aria-label={aria}>
         <CompletionRing pct={data.pct} size={44} stroke={4} label={aria} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13.5px] font-semibold text-fg">{FEED.meterReady[til](data.pct)}</p>
+          <p className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-[13.5px] font-semibold text-fg">{FEED.meterReady[til](data.pct)}</span>
+            <LevelChip pct={data.pct} til={til} />
+          </p>
           <p className="truncate text-[12px] text-fg-3">
             {FEED.meterLeft[til](data.left)} · {tr(til, FEED.meterNext)}: {tr(til, next.label)}
           </p>
@@ -54,7 +79,10 @@ export function ProfileMeter({ data, til, className, compact = false }: { data: 
       <div className="flex items-center gap-3">
         <CompletionRing pct={data.pct} size={52} label={aria} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[14px] font-bold text-fg">{FEED.meterReady[til](data.pct)}</p>
+          <p className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-[14px] font-bold text-fg">{FEED.meterReady[til](data.pct)}</span>
+            <LevelChip pct={data.pct} til={til} />
+          </p>
           <p className="truncate text-[12px] text-fg-3">{FEED.meterLeft[til](data.left)}</p>
         </div>
       </div>

@@ -1816,3 +1816,44 @@ test("Saqlash hisobi: mehmon va oddiy foydalanuvchi /api/admin/r2/hisob ni ko'ra
   const j = await ad.json();
   assert.ok("usage" in j.data && "db" in j.data, "javob shakli");
 });
+
+test("Hamjamiyat maqolalari: mehmon 401, foydalanuvchi o'zi e'lon qila olmaydi (tasdiqqa), qoralama begonaga 404, begona tahrir 404, faqat admin tasdiqlaydi", async () => {
+  const body = { title: `Sinov maqola ${Date.now()}`, excerpt: "Qisqa", body: "Bu sinov maqolasining matni. ".repeat(20), tags: ["#Montaj", "sinov", "sinov"] };
+  const guest = await fetch(`${BASE}/api/maqolalar`, { method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  assert.equal(guest.status, 401, `mehmon → 401 (keldi: ${guest.status})`);
+  const short = await req("sp", "/api/maqolalar", { method: "POST", body: JSON.stringify({ ...body, body: "qisqa" }) });
+  assert.equal(short.status, 422, "qisqa matn → 422");
+  const cr = await req("sp", "/api/maqolalar", { method: "POST", body: JSON.stringify(body) });
+  assert.equal(cr.status, 201, `yaratildi (keldi: ${cr.status})`);
+  const { id, slug, published } = (await cr.json()).data;
+  try {
+    assert.equal(published, false, "o'zi e'lon qila olmaydi");
+    const row = (await dbRun("SELECT is_published, review_state, tags FROM articles WHERE id = ?", [id])).rows[0];
+    assert.equal(Number(row.is_published), 0);
+    assert.equal(row.review_state, "pending");
+    assert.deepEqual(JSON.parse(row.tags), ["montaj", "sinov"], "heshteglar tozalanadi");
+    const pub = await fetch(`${BASE}/blog/${slug}`);
+    assert.equal(pub.status, 404, "tasdiqlanmagan maqola mehmonga 404");
+    const other = await req("cl", `/api/maqolalar/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+    assert.equal(other.status, 404, "begona tahrir → 404");
+    const otherDel = await req("cl", `/api/maqolalar/${id}`, { method: "DELETE" });
+    assert.equal(otherDel.status, 404, "begona o'chirish → 404");
+    const selfApprove = await req("sp", `/api/admin/blog/${id}`, { method: "POST", body: JSON.stringify({ action: "approve" }) });
+    assert.ok(selfApprove.status === 401 || selfApprove.status === 403, `muallif o'zi tasdiqlay olmaydi (keldi: ${selfApprove.status})`);
+    if (!COOKIES.ad) return;
+    const noReason = await req("ad", `/api/admin/blog/${id}`, { method: "POST", body: JSON.stringify({ action: "reject" }) });
+    assert.equal(noReason.status, 422, "sababsiz rad → 422");
+    const ok = await req("ad", `/api/admin/blog/${id}`, { method: "POST", body: JSON.stringify({ action: "approve" }) });
+    assert.equal(ok.status, 200);
+    const live = await fetch(`${BASE}/blog/${slug}`);
+    assert.equal(live.status, 200, "tasdiqlangach ochiq");
+    // Tahrir qilinsa qayta tasdiqqa tushadi
+    const ed = await req("sp", `/api/maqolalar/${id}`, { method: "PATCH", body: JSON.stringify({ ...body, title: body.title + " (tahrir)" }) });
+    assert.equal(ed.status, 200);
+    assert.equal((await ed.json()).data.pending, true);
+    const again = await fetch(`${BASE}/blog/${slug}`);
+    assert.equal(again.status, 404, "tahrirdan keyin yana tasdiqqacha yopiq");
+  } finally {
+    await dbRun("DELETE FROM articles WHERE id = ?", [id]);
+  }
+});

@@ -46,6 +46,18 @@ export function AdminBlog({ initial }: { initial: ArticleCard[] }) {
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Hamjamiyat maqolasini rad etish — sabab maydoni ochiq turgan maqola
+  const [rejecting, setRejecting] = useState<{ id: string; note: string } | null>(null);
+
+  async function review(id: string, action: "approve" | "reject", note?: string) {
+    const res = await fetch(`/api/admin/blog/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, note }) });
+    const j = (await res.json()) as Api<unknown>;
+    if (!j.ok) return toast(j.error, "error");
+    toast(action === "approve" ? "E'lon qilindi — muallifga xabar ketdi" : "Rad etildi — sabab muallifga yuborildi", "success");
+    setRejecting(null);
+    await refresh();
+    router.refresh();
+  }
 
   const refresh = async () => {
     const r = (await (await fetch("/api/admin/blog")).json()) as Api<{ items: ArticleCard[] }>;
@@ -182,25 +194,54 @@ export function AdminBlog({ initial }: { initial: ArticleCard[] }) {
       ) : (
         <ul className="min-w-0 divide-y divide-line">
           {items.map((a) => (
-            <li key={a.id} className="flex min-w-0 items-center gap-3 py-2.5">
+            <li key={a.id} className="min-w-0 py-2.5">
+              <div className="flex min-w-0 items-center gap-3">
               <span className="min-w-0 flex-1">
                 <span className="flex min-w-0 items-center gap-2">
                   <a href={`/blog/${a.slug}`} target="_blank" rel="noreferrer" className="min-w-0 truncate text-[14px] font-semibold text-fg hover:underline">
                     {a.title}
                   </a>
-                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold", a.isPublished ? "bg-success-soft text-success-text" : "bg-fg/8 text-fg-3")}>{a.isPublished ? "E'lon qilingan" : "Qoralama"}</span>
+                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold", a.isPublished ? "bg-success-soft text-success-text" : a.reviewState === "pending" ? "bg-warning-soft text-warning-text" : a.reviewState === "rejected" ? "bg-danger/10 text-danger" : "bg-fg/8 text-fg-3")}>
+                    {a.isPublished ? "E'lon qilingan" : a.reviewState === "pending" ? "Tasdiq kutmoqda" : a.reviewState === "rejected" ? "Rad etilgan" : "Qoralama"}
+                  </span>
                 </span>
                 <span className="block truncate text-[12px] text-fg-3">
+                  {a.community && a.authorName ? `${a.authorName} · ` : ""}
                   /blog/{a.slug}
                   {a.publishedAt ? ` · ${formatDate(new Date(a.publishedAt))}` : ""}
+                  {a.tags.length ? ` · ${a.tags.map((t) => `#${t}`).join(" ")}` : ""}
                 </span>
               </span>
-              <button type="button" onClick={() => void edit(a)} aria-label="Tahrirlash" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-fg-3 hover:bg-fg/6 hover:text-fg">
-                <Pencil size={14} />
-              </button>
+              {a.reviewState === "pending" && (
+                <>
+                  <button type="button" onClick={() => void review(a.id, "approve")} aria-label="Tasdiqlash" title="Tasdiqlash" className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-success-soft px-2.5 text-[12px] font-semibold text-success-text">
+                    <Check size={14} /> <span className="max-sm:hidden">Tasdiqlash</span>
+                  </button>
+                  <button type="button" onClick={() => setRejecting({ id: a.id, note: "" })} aria-label="Rad etish" title="Rad etish" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-fg-3 hover:bg-fg/6 hover:text-danger-text">
+                    <X size={15} />
+                  </button>
+                </>
+              )}
+              {!a.community && (
+                <button type="button" onClick={() => void edit(a)} aria-label="Tahrirlash" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-fg-3 hover:bg-fg/6 hover:text-fg">
+                  <Pencil size={14} />
+                </button>
+              )}
               <button type="button" onClick={() => void remove(a)} aria-label="O'chirish" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-fg-3 hover:bg-fg/6 hover:text-danger-text">
                 <Trash2 size={14} />
               </button>
+              </div>
+              {rejecting?.id === a.id && (
+                <div className="expand-in mt-2 flex flex-wrap gap-2">
+                  <input autoFocus value={rejecting.note} onChange={(e) => setRejecting({ id: a.id, note: e.target.value })} maxLength={500} placeholder="Rad etish sababi (muallif ko'radi)" className="field h-9 min-w-0 flex-1 text-[13px]" />
+                  <button type="button" disabled={rejecting.note.trim().length < 3} onClick={() => void review(a.id, "reject", rejecting.note)} className="h-9 rounded-full bg-danger px-3.5 text-[12.5px] font-semibold text-white disabled:opacity-40">
+                    Rad etish
+                  </button>
+                  <button type="button" onClick={() => setRejecting(null)} className="h-9 rounded-full px-3 text-[12.5px] font-semibold text-fg-3">
+                    Bekor
+                  </button>
+                </div>
+              )}
             </li>
           ))}
         </ul>

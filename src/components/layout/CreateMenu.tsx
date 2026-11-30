@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Briefcase, Megaphone, PenSquare, UsersRound, type LucideIcon } from "lucide-react";
+import { Briefcase, Newspaper, Megaphone, PenSquare, UsersRound, type LucideIcon } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import { tr } from "@/lib/i18n";
@@ -49,6 +49,8 @@ export function CreateMenu({ open, onClose, user }: { open: boolean; onClose: ()
     { href: user ? "/jamoalar/yangi" : login("/jamoalar/yangi"), icon: UsersRound, label: tr(til, SHELL.create.group), hint: tr(til, SHELL.create.groupHint) },
     { href: user ? "/vakansiyalar/yangi" : login("/vakansiyalar/yangi"), icon: Briefcase, label: tr(til, SHELL.create.vacancy), hint: tr(til, SHELL.create.vacancyHint) },
     { href: user ? "/ishlar/yangi" : login("/ishlar/yangi"), icon: Megaphone, label: tr(til, SHELL.create.job), hint: tr(til, SHELL.create.jobHint) },
+    // Hamjamiyat maqolasi (2026-11-30) — admin tasdiqlagach /blog'da
+    { href: user ? "/kabinet/maqolalar/yangi" : login("/kabinet/maqolalar/yangi"), icon: Newspaper, label: til === "ru" ? "Статья" : "Maqola", hint: til === "ru" ? "Поделитесь опытом — после проверки статья появится в блоге" : "Tajribangizni yozing — tasdiqlangach blogda chiqadi" },
   ];
 
   return (

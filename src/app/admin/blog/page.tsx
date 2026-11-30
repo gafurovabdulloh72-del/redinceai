@@ -23,7 +23,7 @@ export default async function AdminBlogPage() {
         <ArrowLeft size={15} /> Admin panel
       </Link>
       <h1 className="mb-1 font-display text-[22px] font-bold text-fg">Blog boshqaruvi</h1>
-      <p className="mb-5 max-w-xl text-[13.5px] text-fg-2">SEO maqolalari: yozing, qoralama sifatida saqlang, tayyor bo'lgach e'lon qiling. Matn markdown-lite formatida.</p>
+      <p className="mb-5 max-w-xl text-[13.5px] text-fg-2">O'z maqolalaringiz va foydalanuvchilar yuborgan maqolalar. «Tasdiq kutmoqda» — ko'rib chiqing: tasdiqlang yoki sabab yozib rad eting (muallifga xabar boradi).</p>
       <div className="card p-5 max-sm:!border-0 max-sm:!bg-transparent max-sm:!p-0 max-sm:!shadow-none">
         <AdminBlog initial={items} />
       </div>

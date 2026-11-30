@@ -156,6 +156,8 @@ export const RATE_LIMITS = {
   /** Fikr bildirish (/api/fikr) — kirgan: userId, mehmon: IP (qattiqroq) */
   feedback: { limit: 10, windowMs: HOUR },
   feedbackGuest: { limit: 3, windowMs: HOUR },
+  /** Hamjamiyat maqolasi yuborish/tahrirlash — userId */
+  article: { limit: 15, windowMs: DAY },
 
   /* ---- 2026-11-10 admin vositalari ---- */
   /** Brauzer xatolari (/api/xato) — IP bo'yicha, qattiq: jurnalni begona odam to'ldira olmasin */
@@ -173,6 +175,7 @@ export type RateLimitName = keyof typeof RATE_LIMITS;
  * joylamoqchi bo'lgan odam «696 daqiqadan keyin urinib ko'ring» degan tushunarsiz xatoni ko'rardi.
  */
 const LIMIT_LABELS: Partial<Record<string, (n: number) => string>> = {
+  article: (n) => `kuniga ${n} ta maqola`,
   vacancies: (n) => `kuniga ${n} ta vakansiya`,
   applications: (n) => `kuniga ${n} ta ariza`,
   jobs: (n) => `kuniga ${n} ta e'lon`,

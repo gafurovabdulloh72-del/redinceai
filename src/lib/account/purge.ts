@@ -25,6 +25,7 @@ import {
   resumes,
   scheduledPosts,
   stories,
+  articles,
   storyHighlights,
   userBlocks,
   vacancies,
@@ -87,6 +88,7 @@ export async function purgeAccountData(userId: string, telegramChatId: string | 
 
   // Kontent: story'lar (+saqlangan to'plamlar), profil postlari, rejalashtirilgan postlar
   await step("stories", () => db.delete(stories).where(eq(stories.authorId, userId)));
+  await step("articles", () => db.delete(articles).where(eq(articles.authorId, userId)));
   await step("highlights", () => db.delete(storyHighlights).where(eq(storyHighlights.ownerId, userId)));
   await step("scheduledPosts", () => db.delete(scheduledPosts).where(eq(scheduledPosts.authorId, userId)));
   await step("profilePosts", () => {

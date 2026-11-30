@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { LayoutGrid, MessageCircle, Bell, Bookmark, CalendarClock, Clock, History, ListVideo, BookmarkCheck, ClipboardList, CreditCard, ExternalLink, FileChartColumn, GraduationCap, Heart, Images, LayoutDashboard, LockKeyhole, LogOut, Megaphone, Send, ShieldCheck, UserRound, Users, UsersRound, Wallet, type LucideIcon, Briefcase, FileUser, SendHorizontal, MoreHorizontal, ChevronRight, Globe, Palette, Map, Crown, HelpCircle, Contact } from "lucide-react";
+import { LayoutGrid, MessageCircle, Bell, Bookmark, CalendarClock, Clock, History, ListVideo, BookmarkCheck, ClipboardList, CreditCard, ExternalLink, FileChartColumn, GraduationCap, Heart, Images, LayoutDashboard, LockKeyhole, LogOut, Megaphone, Send, ShieldCheck, UserRound, Users, UsersRound, Wallet, type LucideIcon, Briefcase, FileUser, SendHorizontal, MoreHorizontal, ChevronRight, Globe, Palette, Map, Crown, HelpCircle, Contact, Newspaper } from "lucide-react";
 import { Avatar, Spinner } from "@/components/ui";
 import { LocaleSwitch } from "@/components/i18n/LocaleSwitch";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
@@ -19,6 +19,7 @@ export type KabinetNavIcon =
   | "overview"
   | "posts"
   | "saved"
+  | "articles"
   | "follows"
   | "orders"
   | "chat"
@@ -112,6 +113,7 @@ const ICONS: Record<KabinetNavIcon, LucideIcon> = {
   resume: FileUser,
   posts: LayoutGrid,
   saved: Bookmark,
+  articles: Newspaper,
   follows: UsersRound,
   history: History,
   later: Clock,

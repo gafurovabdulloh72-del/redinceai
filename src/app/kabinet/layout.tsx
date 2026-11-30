@@ -187,6 +187,8 @@ export default async function KabinetLayout({ children }: { children: React.Reac
   items.push({ href: "/kabinet/vakansiyalar", label: "Vakansiyalar", icon: "vacancies", group: "Vakansiyalar" });
   items.push({ href: "/kabinet/arizalarim", label: "Arizalarim", icon: "applications", group: "Vakansiyalar" });
   items.push({ href: "/kabinet/rezyume", label: "Rezyume", icon: "resume", group: "Vakansiyalar" });
+  // Hamjamiyat maqolalari (2026-11-30) — barcha rollar
+  items.push({ href: "/kabinet/maqolalar", label: "Maqolalarim", icon: "articles", group: "Faoliyat" });
 
   // Saqlangan / kuzatuv
   items.push({ href: "/kabinet/sevimlilar", label: "Sevimlilar", icon: "favorites", group: "Saqlangan" });
