@@ -9,9 +9,9 @@ tags = lines.pop() if lines and lines[-1].startswith("#") else ""
 body = "\n".join(lines).strip().replace(" Izohda yozing.", "")  # kanalda izoh yo'q
 first, _, rest = body.partition("\n")
 cap = f"<b>{html.escape(first, quote=False)}</b>\n{html.escape(rest, quote=False)}\n\n{tags}\nRo'yxatdan o'tish: @kasb_egalari_bot".replace("\n\n\n", "\n\n")
-pov = k.startswith("pov-")
+pov = k.startswith(("pov-", "kb-"))  # ijodkorga qaratilgan rubrikalar
 btn = ("📂 Portfolio joylash", "https://kasbegalari.vercel.app/kabinet/portfolio") if pov else ("🔎 Ijodkor izlash", "https://kasbegalari.vercel.app/mutaxassislar")
-kb = json.dumps({"inline_keyboard": [[{"text": "📝 Ro'yxatdan o'tish", "url": "https://t.me/kasb_egalari_bot?start=reg"}], [{"text": btn[0], "url": btn[1]}]]}, ensure_ascii=False)
+kb = json.dumps({"inline_keyboard": [[{"text": "📝 Ro'yxatdan o'tish", "url": "https://t.me/kasb_egalari_bot?start=reg"}], [{"text": btn[0], "url": btn[1]}], [{"text": "📸 Instagram", "url": "https://www.instagram.com/kasb.egalari/"}]]}, ensure_ascii=False)
 vid = H / f"video/{k}.mp4"; cov = pathlib.Path("/tmp") / f"kk-cov-{k}.jpg"
 subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-ss", str(c.get("thumb_ms", 8000) / 1000), "-i", str(vid), "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "3", str(cov)], check=True)
 dur = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(vid)], capture_output=True, text=True).stdout.strip()
