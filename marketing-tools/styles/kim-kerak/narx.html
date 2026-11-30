@@ -1,0 +1,81 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:SG;src:url(../SpaceGrotesk.woff2) format('woff2');font-weight:300 700}
+html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#fbf8ef;font-family:SG,Arial,sans-serif}
+#root{position:absolute;inset:0}
+</style></head><body><div id="root"></div>
+<script src="common.js"></script>
+<script>
+// «Bu narx nimadan iborat?» rubrikasi: narx yorlig'i + chek; har qator — ijodkor ishining bir bosqichi.
+// CFG: {topic, title1, title2, price, note, person:{body,hair,prop}, lines:[{text,say?},{item,val,say}...,{total,val,say}], end1,end2,sub1,sub2, vo}
+// lines[0] — sarlavha (ovoz), oxirgi — jami. Sarlavha birinchi kadrdanoq ko'rinadi.
+let LT=[], TEND, DUR;
+function title(t){
+  const out=pr(t,TEND-.2,.35);
+  return `<g opacity="${1-out}" transform="translate(110,190)"><text font-size="82" font-weight="700">
+   <tspan x="0" y="0" fill="${INK}">${C.title1}</tspan><tspan x="0" y="96" fill="${CORAL}">${C.title2}</tspan></text></g>`;
+}
+function tag(t){
+  const k=pr(t,0,.5), sw=Math.sin(t*2.2)*4*(1-pr(t,LT[1]||1,2)*.6);
+  const stamp=pr(t,LT[LT.length-1],.3);
+  return `<g transform="translate(790,520) rotate(${sw+8}) scale(${lerp(.6,1,back(k))})">
+   <line x1="0" y1="-120" x2="0" y2="-40" stroke="${INK}" stroke-width="5"/>
+   <path d="M-150 -40 L150 -40 L150 90 L0 150 L-150 90Z" fill="${CORAL}" stroke="${INK}" stroke-width="7" stroke-linejoin="round"/>
+   <circle cx="0" cy="-12" r="13" fill="${PAPER}" stroke="${INK}" stroke-width="5"/>
+   <text x="0" y="62" font-size="58" font-weight="700" fill="#fff" text-anchor="middle">${C.price}</text>
+   ${stamp>0?`<g transform="translate(0,40) rotate(-12) scale(${lerp(2,1,eo(stamp))})" opacity="${cl(stamp*2)}"><rect x="-150" y="-50" width="300" height="90" rx="12" fill="none" stroke="${GREEN}" stroke-width="9"/>
+    <text x="0" y="18" font-size="50" font-weight="700" fill="${GREEN}" text-anchor="middle">ADOLATLI</text></g>`:''}</g>`;
+}
+const GREEN='#2f8f5b';
+function receipt(t){
+  const items=C.lines.slice(1), k=pr(t,(LT[1]||1)-.4,.5); if(k<=0) return '';
+  const x=60, y=720, w=770, rowH=104, h=150+items.length*rowH;
+  let rows='';
+  items.forEach((L,j)=>{
+    const a=pr(t,LT[j+1]-.05,.3); if(a<=0) return;
+    const yy=y+120+j*rowH, tot=!!L.total;
+    rows+=`<g opacity="${cl(a*2)}" transform="translate(${lerp(-40,0,eo(a))},0)">
+     ${tot?`<line x1="${x+30}" y1="${yy-34}" x2="${x+w-30}" y2="${yy-34}" stroke="${INK}" stroke-width="5" stroke-dasharray="14 10"/>`:''}
+     ${tot?'':`<g transform="translate(${x+52},${yy+12}) scale(${lerp(.3,1,back(a))})"><circle r="24" fill="${GREEN}"/><path d="M-11 0 L-3 9 L12 -9" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g>`}
+     <text x="${x+(tot?40:96)}" y="${yy+30}" font-size="${tot?54:44}" font-weight="700" fill="${INK}">${L.item||L.total}</text>
+     <text x="${x+w-36}" y="${yy+30}" font-size="${tot?54:44}" font-weight="700" fill="${tot?CORAL:'#555'}" text-anchor="end">${L.val}</text></g>`;
+  });
+  const zig=Array.from({length:21},(_,i)=>`${x+i*w/20},${y+h+(i%2?0:18)}`).join(' ');
+  return `<g transform="translate(0,${lerp(-60,0,eo(k))})" opacity="${cl(k*2)}">
+   <path d="M${x} ${y} L${x+w} ${y} L${x+w} ${y+h} ${zig.split(' ').reverse().join(' ')} Z" fill="#fff" stroke="${INK}" stroke-width="7" stroke-linejoin="round"/>
+   <text x="${x+40}" y="${y+70}" font-size="40" font-weight="700" fill="#888">${C.note}</text>${rows}</g>`;
+}
+function person(t){
+  const P=C.person, done=t>=LT[LT.length-1], mood=done?'happy':'worry';
+  const talk=0, blink=done?0:blinkAt(t,.4), breathe=Math.sin(t*3)*4, k=pr(t,0,.4);
+  const hop=done?Math.abs(Math.sin(Math.PI*pr(t,LT[LT.length-1],.4)))*40:0;
+  return `<g transform="translate(930,${1480-hop+lerp(160,0,eo(k))}) scale(.8)">
+   <path d="M-130 ${340+breathe} Q-130 160 0 140 Q130 160 130 ${340+breathe} L130 820 L-130 820 Z" fill="${P.body}" stroke="${INK}" stroke-width="7"/>
+   ${head(P.hair, mood, done?0:(t*1.2)%1, '', talk, blink)}
+   <g transform="translate(-150,${300+breathe}) rotate(8)">${prop(P.prop)}</g></g>`;
+}
+function endCard(t){
+  const k=pr(t,TEND,.5); if(k<=0) return '';
+  const k2=pr(t,TEND+.45,.5), k3=pr(t,TEND+.9,.5);
+  return `<g text-anchor="middle" font-weight="700">
+   <g opacity="${k}" transform="translate(540,${640+lerp(50,0,eo(k))})"><text font-size="84" fill="${INK}"><tspan x="0" y="0">${C.end1}</tspan><tspan x="0" y="100">${C.end2}</tspan></text></g>
+   <g opacity="${k2}" transform="translate(540,${870+lerp(30,0,eo(k2))})"><text font-size="46" fill="#666"><tspan x="0" y="0">${C.sub1}</tspan><tspan x="0" y="60">${C.sub2}</tspan></text></g>
+   <g opacity="${k3}" transform="translate(540,1090) scale(${lerp(.8,1,back(k3))})"><rect x="-310" y="-64" width="620" height="100" rx="50" fill="${CORAL}" stroke="${INK}" stroke-width="6"/>
+    <text x="0" y="2" font-size="46" fill="#fff">kasbegalari.vercel.app</text></g></g>`;
+}
+window.setup=()=>{
+  C=window.CFG; const V=C.vo||{}; let t=.3;
+  C.lines.forEach((L,i)=>{ const v=V['l'+i]; LT.push(t);
+    if(v) ev(t,'vo',{f:v.file});
+    if(i===C.lines.length-1){ ev(t,'stamp'); ev(t+.25,'impact',{g:.6}); } else if(i>0) ev(t,'pop',{g:.8}); else ev(t,'whoosh');
+    t+=(v?v.dur:1.3)+(i===0?.3:i===C.lines.length-1?1.1:.25); });
+  TEND=t; DUR=TEND+2.9;
+  ev(0,'bed',{bpm:100}); ev(TEND,'whip'); ev(TEND+1.0,'impact',{g:.5});
+  window.DUR=DUR; window.EVENTS=EVENTS.sort((a,b)=>a.t-b.t);
+};
+window.renderAt=(t)=>{
+  const hide=pr(t,TEND-.2,.35);
+  document.getElementById('root').innerHTML=`<svg width="1080" height="1920" viewBox="0 0 1080 1920">${bg()}${title(t)}
+   <g opacity="${1-hide}">${receipt(t)}${tag(t)}${person(t)}</g>${endCard(t)}</svg>`;
+};
+</script></body></html>

@@ -1,0 +1,82 @@
+{
+ "topic": "narx-logo",
+ "title1": "Logo nega",
+ "title2": "200 000 so'm?",
+ "price": "200 000",
+ "note": "Taxminiy misol",
+ "person": {
+  "body": "#26324a",
+  "hair": "m",
+  "prop": "logo"
+ },
+ "lines": [
+  {
+   "say": "Logo nega ikki yuz ming so'm? Keling, hisoblaymiz."
+  },
+  {
+   "item": "Brif va savollar",
+   "val": "1 soat",
+   "say": "Brif va savollar, bir soat."
+  },
+  {
+   "item": "Eskizlar",
+   "val": "3 soat",
+   "say": "Eskizlar, uch soat."
+  },
+  {
+   "item": "3 ta variant",
+   "val": "2 soat",
+   "say": "Uchta variant, ikki soat."
+  },
+  {
+   "item": "2 marta tahrir",
+   "val": "1,5 soat",
+   "say": "Ikki marta tahrir, bir yarim soat."
+  },
+  {
+   "item": "Fayllar: SVG, PNG",
+   "val": "0,5 soat",
+   "say": "Fayllarni tayyorlash, yarim soat."
+  },
+  {
+   "total": "Jami",
+   "val": "8 soat",
+   "say": "Jami sakkiz soat ish."
+  }
+ ],
+ "end1": "Ijodkor mehnati",
+ "end2": "qadrlanadi.",
+ "sub1": "Saytda xizmat narxi",
+ "sub2": "kamida 200 000 so'm",
+ "thumb_ms": 3000,
+ "vo": {
+  "l0": {
+   "file": "narx-logo-l0.wav",
+   "dur": 3.38
+  },
+  "l1": {
+   "file": "narx-logo-l1.wav",
+   "dur": 2.13
+  },
+  "l2": {
+   "file": "narx-logo-l2.wav",
+   "dur": 1.67
+  },
+  "l3": {
+   "file": "narx-logo-l3.wav",
+   "dur": 1.75
+  },
+  "l4": {
+   "file": "narx-logo-l4.wav",
+   "dur": 2.11
+  },
+  "l5": {
+   "file": "narx-logo-l5.wav",
+   "dur": 2.11
+  },
+  "l6": {
+   "file": "narx-logo-l6.wav",
+   "dur": 1.75
+  }
+ }
+}

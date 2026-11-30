@@ -1,0 +1,70 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:SG;src:url(../SpaceGrotesk.woff2) format('woff2');font-weight:300 700}
+html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#fbf8ef;font-family:SG,Arial,sans-serif}
+#root{position:absolute;inset:0}
+</style></head><body><div id="root"></div>
+<script src="common.js"></script>
+<script>
+// «1 daqiqada kasb» rubrikasi: kasb nomi + kartochkalar (nima qiladi, misollar, kimga kerak).
+// CFG: {topic, name, person:{body,hair,prop}, lines:[{say},{q?,text,say?}...], end1,end2,sub1,sub2, vo}
+// lines[0] — kirish (kartasiz). Nom va «1 DAQIQADA KASB» belgisi birinchi kadrdanoq ko'rinadi.
+let LT=[], TEND, DUR;
+function wrap(text, max){ const w=text.split(' '); const out=[]; let cur='';
+  for(const x of w){ if((cur+' '+x).trim().length>max){ out.push(cur.trim()); cur=x; } else cur+=' '+x; } if(cur.trim()) out.push(cur.trim()); return out; }
+function header(t){
+  const out=pr(t,TEND-.2,.35), pulse=1+.04*Math.sin(Math.PI*pr(t,LT[0],.4));
+  return `<g opacity="${1-out}"><g transform="translate(110,150)"><rect width="420" height="72" rx="36" fill="${CORAL}" stroke="${INK}" stroke-width="5"/>
+   <text x="210" y="49" font-size="38" font-weight="700" fill="#fff" text-anchor="middle">1 DAQIQADA KASB</text></g>
+   <g transform="translate(110,330) scale(${pulse})"><text font-size="100" font-weight="700" fill="${INK}">${C.name}</text></g></g>`;
+}
+function cards(t){
+  let s='', y=430;
+  C.lines.forEach((L,i)=>{
+    if(i===0) return;
+    const lines=wrap(L.text,22), h=(L.q?78:34)+lines.length*62, a=pr(t,LT[i]-.05,.3);
+    if(a>0){
+      const rot=(i%2?-1.5:1.5);
+      s+=`<g transform="translate(${lerp(-80,0,eo(a))},0) rotate(${rot*(1-eo(a))+rot*.4},400,${y})" opacity="${cl(a*2)}">
+       <rect x="90" y="${y}" width="680" height="${h}" rx="22" fill="${L.q?'#fff8d6':'#fff'}" stroke="${INK}" stroke-width="6"/>
+       ${L.q?`<text x="124" y="${y+46}" font-size="34" font-weight="700" fill="${CORAL}">${L.q}</text>`:`<circle cx="128" cy="${y+h/2}" r="12" fill="${CORAL}"/>`}
+       <text font-size="48" font-weight="700" fill="${INK}">${lines.map((x,j)=>`<tspan x="${L.q?124:160}" y="${y+(L.q?78:34)+j*62+28}">${x}</tspan>`).join('')}</text></g>`;
+    }
+    y+=h+26;
+  });
+  return s;
+}
+function person(t){
+  const P=C.person, talk=0, breathe=Math.sin(t*3)*4, k=pr(t,0,.4);
+  let n=0; LT.forEach(x=>{ if(t>=x) n++; });
+  const mood=n<=1?'worry':'happy', blink=mood==='happy'?0:blinkAt(t,.7);
+  const bob=Math.abs(Math.sin(Math.PI*pr(t,LT[n-1]||0,.3)))*18;
+  return `<g transform="translate(900,${1420-bob+lerp(160,0,eo(k))}) scale(.85)">
+   <path d="M-130 ${340+breathe} Q-130 160 0 140 Q130 160 130 ${340+breathe} L130 820 L-130 820 Z" fill="${P.body}" stroke="${INK}" stroke-width="7"/>
+   ${head(P.hair, mood, 0, '', talk, blink)}
+   <g transform="translate(-160,${300+breathe}) rotate(8) scale(1.4)">${prop(P.prop)}</g></g>`;
+}
+function endCard(t){
+  const k=pr(t,TEND,.5); if(k<=0) return '';
+  const k2=pr(t,TEND+.45,.5), k3=pr(t,TEND+.9,.5);
+  return `<g text-anchor="middle" font-weight="700">
+   <g opacity="${k}" transform="translate(540,${640+lerp(50,0,eo(k))})"><text font-size="84" fill="${INK}"><tspan x="0" y="0">${C.end1}</tspan><tspan x="0" y="100">${C.end2}</tspan></text></g>
+   <g opacity="${k2}" transform="translate(540,${870+lerp(30,0,eo(k2))})"><text font-size="46" fill="#666"><tspan x="0" y="0">${C.sub1}</tspan><tspan x="0" y="60">${C.sub2}</tspan></text></g>
+   <g opacity="${k3}" transform="translate(540,1090) scale(${lerp(.8,1,back(k3))})"><rect x="-310" y="-64" width="620" height="100" rx="50" fill="${CORAL}" stroke="${INK}" stroke-width="6"/>
+    <text x="0" y="2" font-size="46" fill="#fff">kasbegalari.vercel.app</text></g></g>`;
+}
+window.setup=()=>{
+  C=window.CFG; const V=C.vo||{}; let t=.3;
+  C.lines.forEach((L,i)=>{ const v=V['l'+i]; LT.push(t);
+    if(v) ev(t,'vo',{f:v.file}); ev(t,i===0?'whoosh':'pop',{g:.8});
+    t+=(v?v.dur:1.3)+(i===C.lines.length-1?.9:.25); });
+  TEND=t; DUR=TEND+2.9;
+  ev(0,'bed',{bpm:108}); ev(TEND,'whip'); ev(TEND+1.0,'impact',{g:.5});
+  window.DUR=DUR; window.EVENTS=EVENTS.sort((a,b)=>a.t-b.t);
+};
+window.renderAt=(t)=>{
+  const hide=pr(t,TEND-.2,.35);
+  document.getElementById('root').innerHTML=`<svg width="1080" height="1920" viewBox="0 0 1080 1920">${bg()}${header(t)}
+   <g opacity="${1-hide}">${cards(t)}${person(t)}</g>${endCard(t)}</svg>`;
+};
+</script></body></html>

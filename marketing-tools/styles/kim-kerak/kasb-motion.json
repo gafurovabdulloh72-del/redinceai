@@ -1,0 +1,67 @@
+{
+ "topic": "kasb-motion",
+ "name": "Motion dizayner",
+ "person": {
+  "body": "#4fa3ad",
+  "hair": "f",
+  "prop": "motion"
+ },
+ "lines": [
+  {
+   "say": "Motion dizayner kim? Bir daqiqada tushuntiramiz."
+  },
+  {
+   "q": "Nima qiladi?",
+   "text": "Grafikani harakatga keltiradi",
+   "say": "U grafikani harakatga keltiradi: ikki va uch o'lchamli animatsiya."
+  },
+  {
+   "text": "Logo animatsiyasi",
+   "say": "Masalan, logo animatsiyasi,"
+  },
+  {
+   "text": "Video uchun intro",
+   "say": "video uchun intro,"
+  },
+  {
+   "text": "Infografika",
+   "say": "infografika."
+  },
+  {
+   "q": "Kimga kerak?",
+   "text": "Brendlar, bloggerlar, o'quv markazlar",
+   "say": "Bu brendlar, bloggerlar va o'quv markazlariga kerak."
+  }
+ ],
+ "end1": "Motion dizaynermisiz?",
+ "end2": "Portfolio joylang.",
+ "sub1": "Mijozlar ijodkorlarni",
+ "sub2": "hudud va kasb bo'yicha izlaydi",
+ "thumb_ms": 9000,
+ "vo": {
+  "l0": {
+   "file": "kasb-motion-l0.wav",
+   "dur": 3.26
+  },
+  "l1": {
+   "file": "kasb-motion-l1.wav",
+   "dur": 4.77
+  },
+  "l2": {
+   "file": "kasb-motion-l2.wav",
+   "dur": 1.85
+  },
+  "l3": {
+   "file": "kasb-motion-l3.wav",
+   "dur": 1.29
+  },
+  "l4": {
+   "file": "kasb-motion-l4.wav",
+   "dur": 0.85
+  },
+  "l5": {
+   "file": "kasb-motion-l5.wav",
+   "dur": 3.31
+  }
+ }
+}

@@ -9,7 +9,7 @@ tags = lines.pop() if lines and lines[-1].startswith("#") else ""
 body = "\n".join(lines).strip().replace(" Izohda yozing.", "")  # kanalda izoh yo'q
 first, _, rest = body.partition("\n")
 cap = f"<b>{html.escape(first, quote=False)}</b>\n{html.escape(rest, quote=False)}\n\n{tags}\nRo'yxatdan o'tish: @kasb_egalari_bot".replace("\n\n\n", "\n\n")
-pov = k.startswith(("pov-", "kb-"))  # ijodkorga qaratilgan rubrikalar
+pov = k.startswith(("pov-", "kb-", "narx-", "kasb-"))  # ijodkorga qaratilgan rubrikalar (fn- — mijozga: «Ijodkor izlash»)
 btn = ("📂 Portfolio joylash", "https://kasbegalari.vercel.app/kabinet/portfolio") if pov else ("🔎 Ijodkor izlash", "https://kasbegalari.vercel.app/mutaxassislar")
 kb = json.dumps({"inline_keyboard": [[{"text": "📝 Ro'yxatdan o'tish", "url": "https://t.me/kasb_egalari_bot?start=reg"}], [{"text": btn[0], "url": btn[1]}], [{"text": "📸 Instagram", "url": "https://www.instagram.com/kasb.egalari/"}]]}, ensure_ascii=False)
 vid = H / f"video/{k}.mp4"; cov = pathlib.Path("/tmp") / f"kk-cov-{k}.jpg"

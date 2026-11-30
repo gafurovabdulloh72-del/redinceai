@@ -1,0 +1,94 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:SG;src:url(../SpaceGrotesk.woff2) format('woff2');font-weight:300 700}
+html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#fbf8ef;font-family:SG,Arial,sans-serif}
+#root{position:absolute;inset:0}
+</style></head><body><div id="root"></div>
+<script src="common.js"></script>
+<script>
+// «Saytda bitta funksiya» rubrikasi: chizilgan telefon maketi (haqiqiy foydalanuvchi ma'lumoti yo'q, faqat sxematik interfeys).
+// CFG: {topic, title1, title2, lines:[{say, cap?, screen, tap?:[x,y], hi?}], end1,end2,sub1,sub2, vo}
+// screen: 'menu' | 'map' | 'list' | 'locate'. Sarlavha birinchi kadrdanoq ko'rinadi.
+let LT=[], TEND, DUR;
+const PX=255, PY=470, PW=570, PH=1140; // telefon ekrani
+const REG=["Toshkent sh.","Toshkent v.","Samarqand","Buxoro","Andijon","Farg'ona","Namangan","Qashqadaryo","Surxondaryo","Jizzax","Sirdaryo","Navoiy","Xorazm","Qoraqalpog'iston"];
+function cur(t){ let i=0; LT.forEach((x,j)=>{ if(t>=x-.05) i=j; }); return i; }
+function scr(kind, t, L, a){
+  const x=PX, y=PY+90, w=PW;
+  const bar=(yy,ww,c='#e7e3d8')=>`<rect x="${x+40}" y="${yy}" width="${ww}" height="22" rx="11" fill="${c}"/>`;
+  if(kind==='menu'){
+    const items=["Asosiy","Qidiruv","Reels","Jamoalar","Chat","Xarita","Mutaxassislar","Vakansiyalar"];
+    return items.map((s,j)=>{ const yy=y+40+j*96, on=L.hi===s;
+      return `<rect x="${x+24}" y="${yy}" width="${w-48}" height="78" rx="18" fill="${on?CORAL:'#fff'}" stroke="${on?INK:'#e7e3d8'}" stroke-width="${on?5:3}"/>
+       <circle cx="${x+70}" cy="${yy+39}" r="16" fill="${on?'#fff':'#cfc9ba'}"/>
+       <text x="${x+104}" y="${yy+51}" font-size="34" font-weight="700" fill="${on?'#fff':INK}">${s}</text>`; }).join('');
+  }
+  if(kind==='map'){
+    return REG.map((s,j)=>{ const c=j%2, r=Math.floor(j/2), xx=x+24+c*((w-60)/2+12), yy=y+40+r*128, ww=(w-60)/2, on=L.hi===s;
+      return `<rect x="${xx}" y="${yy}" width="${ww}" height="110" rx="18" fill="${on?CORAL:'#eef3ec'}" stroke="${INK}" stroke-width="${on?6:3}"/>
+       <text x="${xx+ww/2}" y="${yy+66}" font-size="${s.length>12?24:28}" font-weight="700" fill="${on?'#fff':INK}" text-anchor="middle">${s}</text>`; }).join('');
+  }
+  // list / locate: kasb chiplari + sxematik kartalar (ism yo'q)
+  const chips=["Videograf","Dizayner","Montajor"];
+  let s=`<text x="${x+30}" y="${y+78}" font-size="36" font-weight="700" fill="${INK}">${L.region||''}</text>`;
+  let cx=x+30; chips.forEach(c=>{ const on=L.hi===c, cw=c.length*19+44;
+    s+=`<rect x="${cx}" y="${y+104}" width="${cw}" height="62" rx="31" fill="${on?INK:'#fff'}" stroke="${INK}" stroke-width="3"/>
+     <text x="${cx+cw/2}" y="${y+145}" font-size="28" font-weight="700" fill="${on?'#fff':INK}" text-anchor="middle">${c}</text>`; cx+=cw+12; });
+  for(let j=0;j<5;j++){ const yy=y+200+j*150, k=pr(t,(LT[cur(t)]||0)+.15+j*.08,.3);
+    s+=`<g opacity="${k}"><rect x="${x+24}" y="${yy}" width="${w-48}" height="130" rx="20" fill="#fff" stroke="#e7e3d8" stroke-width="3"/>
+     <circle cx="${x+90}" cy="${yy+65}" r="40" fill="#e7e3d8"/>${bar(yy+38,0).replace(`x="${x+40}"`,`x="${x+150}"`).replace('width="0"','width="240"')}
+     ${bar(yy+76,0).replace(`x="${x+40}"`,`x="${x+150}"`).replace('width="0"','width="160"')}</g>`; }
+  if(kind==='locate'){
+    const p=pr(t,LT[cur(t)],.6);
+    s+=`<g transform="translate(${x+w/2},${y+880})"><rect x="-210" y="-50" width="420" height="96" rx="48" fill="${CORAL}" stroke="${INK}" stroke-width="5"/>
+     <text x="0" y="14" font-size="36" font-weight="700" fill="#fff" text-anchor="middle">📍 Joylashuvim</text></g>
+     <circle cx="${x+w/2}" cy="${y+880}" r="${60+p*160}" fill="none" stroke="${CORAL}" stroke-width="6" opacity="${1-p}"/>`;
+  }
+  return s;
+}
+function phone(t){
+  const i=cur(t), L=C.lines[i], k=pr(t,0,.25), sw=i===0?1:pr(t,LT[i],.3);
+  const tap=L.tap?pr(t,LT[i]+.45,.5):0;
+  return `<g transform="translate(0,${lerp(200,0,eo(k))})" opacity="${cl(k*2)}">
+   <rect x="${PX-30}" y="${PY-40}" width="${PW+60}" height="${PH+80}" rx="80" fill="${INK}"/>
+   <rect x="${PX}" y="${PY}" width="${PW}" height="${PH}" rx="56" fill="#fbf8ef"/>
+   <rect x="${PX+PW/2-80}" y="${PY+14}" width="160" height="34" rx="17" fill="${INK}"/>
+   <text x="${PX+40}" y="${PY+100}" font-size="34" font-weight="700" fill="${INK}">kasb egalar<tspan fill="${INK}">i</tspan></text>
+   <g opacity="${sw}" transform="translate(${lerp(40,0,eo(sw))},0)">${scr(L.screen,t,L,sw)}</g>
+   ${L.tap&&tap>0&&tap<1?`<circle cx="${L.tap[0]}" cy="${L.tap[1]}" r="${20+tap*70}" fill="${CORAL}" opacity="${.5*(1-tap)}"/><circle cx="${L.tap[0]}" cy="${L.tap[1]}" r="22" fill="${INK}" opacity="${.6*(1-tap)}"/>`:''}</g>`;
+}
+function caption(t){
+  const i=cur(t), L=C.lines[i]; if(!L.cap) return '';
+  const k=i===0?1:pr(t,LT[i],.3);
+  return `<g opacity="${k}" transform="translate(540,${1730+lerp(20,0,eo(k))})"><rect x="-450" y="-62" width="900" height="100" rx="26" fill="#fff" stroke="${INK}" stroke-width="5"/>
+   <text x="0" y="6" font-size="44" font-weight="700" fill="${INK}" text-anchor="middle">${L.cap}</text></g>`;
+}
+function title(t){
+  const out=pr(t,TEND-.2,.35);
+  return `<g opacity="${1-out}" transform="translate(110,170)"><text font-size="74" font-weight="700">
+   <tspan x="0" y="0" fill="${INK}">${C.title1}</tspan><tspan x="0" y="88" fill="${CORAL}">${C.title2}</tspan></text></g>`;
+}
+function endCard(t){
+  const k=pr(t,TEND,.5); if(k<=0) return '';
+  const k2=pr(t,TEND+.45,.5), k3=pr(t,TEND+.9,.5);
+  return `<g text-anchor="middle" font-weight="700">
+   <g opacity="${k}" transform="translate(540,${640+lerp(50,0,eo(k))})"><text font-size="84" fill="${INK}"><tspan x="0" y="0">${C.end1}</tspan><tspan x="0" y="100">${C.end2}</tspan></text></g>
+   <g opacity="${k2}" transform="translate(540,${870+lerp(30,0,eo(k2))})"><text font-size="46" fill="#666"><tspan x="0" y="0">${C.sub1}</tspan><tspan x="0" y="60">${C.sub2}</tspan></text></g>
+   <g opacity="${k3}" transform="translate(540,1090) scale(${lerp(.8,1,back(k3))})"><rect x="-310" y="-64" width="620" height="100" rx="50" fill="${CORAL}" stroke="${INK}" stroke-width="6"/>
+    <text x="0" y="2" font-size="46" fill="#fff">kasbegalari.vercel.app</text></g></g>`;
+}
+window.setup=()=>{
+  C=window.CFG; const V=C.vo||{}; let t=.3;
+  C.lines.forEach((L,i)=>{ const v=V['l'+i]; LT.push(t);
+    if(v) ev(t,'vo',{f:v.file}); ev(t,'whoosh'); if(L.tap) ev(t+.45,'click',{ping:1800});
+    t+=(v?v.dur:1.4)+(i===C.lines.length-1?.8:.35); });
+  TEND=t; DUR=TEND+2.9;
+  ev(0,'bed',{bpm:100}); ev(TEND,'whip'); ev(TEND+1.0,'impact',{g:.5});
+  window.DUR=DUR; window.EVENTS=EVENTS.sort((a,b)=>a.t-b.t);
+};
+window.renderAt=(t)=>{
+  const hide=pr(t,TEND-.2,.35);
+  document.getElementById('root').innerHTML=`<svg width="1080" height="1920" viewBox="0 0 1080 1920">${bg()}${title(t)}
+   <g opacity="${1-hide}">${phone(t)}${caption(t)}</g>${endCard(t)}</svg>`;
+};
+</script></body></html>

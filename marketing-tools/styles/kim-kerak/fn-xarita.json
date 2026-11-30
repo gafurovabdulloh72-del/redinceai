@@ -1,0 +1,76 @@
+{
+ "topic": "fn-xarita",
+ "title1": "Saytda bitta funksiya:",
+ "title2": "Xarita",
+ "lines": [
+  {
+   "say": "O'z shahringizdan ijodkor qanday topiladi?",
+   "screen": "menu",
+   "cap": "Ijodkor yaqin bo'lsa yaxshi"
+  },
+  {
+   "say": "Menyudan Xaritani oching.",
+   "screen": "menu",
+   "hi": "Xarita",
+   "tap": [
+    455,
+    1119
+   ],
+   "cap": "1. «Xarita»ni oching"
+  },
+  {
+   "say": "Viloyatingizni bosing.",
+   "screen": "map",
+   "hi": "Samarqand",
+   "tap": [
+    406,
+    783
+   ],
+   "cap": "2. Viloyatni tanlang"
+  },
+  {
+   "say": "Kasb bo'yicha saralang.",
+   "screen": "list",
+   "region": "Samarqand",
+   "hi": "Videograf",
+   "tap": [
+    392,
+    695
+   ],
+   "cap": "3. Kasbni tanlang"
+  },
+  {
+   "say": "Yoki joylashuvingiz bo'yicha eng yaqin hududni toping.",
+   "screen": "locate",
+   "region": "Samarqand",
+   "cap": "Yoki: 📍 Joylashuvim"
+  }
+ ],
+ "end1": "Ijodkor kerakmi?",
+ "end2": "Xaritadan boshlang.",
+ "sub1": "Hudud, kasb va jins",
+ "sub2": "bo'yicha saralash mumkin",
+ "thumb_ms": 5500,
+ "vo": {
+  "l0": {
+   "file": "fn-xarita-l0.wav",
+   "dur": 2.62
+  },
+  "l1": {
+   "file": "fn-xarita-l1.wav",
+   "dur": 1.63
+  },
+  "l2": {
+   "file": "fn-xarita-l2.wav",
+   "dur": 1.33
+  },
+  "l3": {
+   "file": "fn-xarita-l3.wav",
+   "dur": 1.25
+  },
+  "l4": {
+   "file": "fn-xarita-l4.wav",
+   "dur": 3.27
+  }
+ }
+}
