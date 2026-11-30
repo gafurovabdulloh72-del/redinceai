@@ -2,15 +2,15 @@ import { z } from "zod";
 import { after } from "next/server";
 import { ApiError, handler, ok, parseBody, requireSession } from "@/lib/api";
 import { audit } from "@/lib/security/audit";
-import { autopilotStatus, listAiActions, runAutopilot, setAutopilotSettings, undoAiAction } from "@/lib/ai/autopilot";
+import { autopilotStatus, listAiActions, listAiSkips, runAutopilot, setAutopilotSettings, undoAiAction } from "@/lib/ai/autopilot";
 
 export const maxDuration = 300;
 
 /** Claude avtopiloti boshqaruvi (faqat admin): holat + so'nggi qarorlar, yo'nalishlarni yoqish/o'chirish, hozir yugurtirish, qarorni bekor qilish */
 export const GET = handler(async () => {
   await requireSession(["admin"]);
-  const [status, actions] = await Promise.all([autopilotStatus(), listAiActions(80)]);
-  return ok({ status, actions: actions.map((a) => ({ ...a, createdAt: a.createdAt.getTime(), undoneAt: a.undoneAt?.getTime() ?? null })) });
+  const [status, actions, skipped] = await Promise.all([autopilotStatus(), listAiActions(80), listAiSkips(40)]);
+  return ok({ status, skipped, actions: actions.map((a) => ({ ...a, createdAt: a.createdAt.getTime(), undoneAt: a.undoneAt?.getTime() ?? null })) });
 });
 
 const patchSchema = z.object({ moderation: z.boolean().optional(), feedback: z.boolean().optional(), content: z.boolean().optional() });

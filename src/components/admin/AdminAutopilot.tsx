@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Bot, Loader2, Play, Undo2 } from "lucide-react";
+import { ArrowUpRight, Bot, Hand, Loader2, Play, Undo2 } from "lucide-react";
 import { adminApi, errText } from "@/components/admin/admin-api";
 import { showToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -25,6 +25,7 @@ interface Action {
 interface Data {
   status: { configured: boolean; settings: Record<Area, boolean>; lastRun: { at: number; counts: Record<string, number> } | null; last24h: number };
   actions: Action[];
+  skipped: Array<{ id: string; kind: string; label: string; reason: string; createdAt: number; href: string }>;
 }
 
 const AREAS: Array<{ key: Area; title: string; text: string }> = [
@@ -104,7 +105,7 @@ export function AdminAutopilot() {
   const { status } = d;
 
   return (
-    <div className="card p-5 sm:p-6" id="avtopilot">
+    <div className="card p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 text-[15px] font-semibold text-fg">
@@ -144,6 +145,35 @@ export function AdminAutopilot() {
         So&apos;nggi 24 soatda: <b className="text-fg-2">{status.last24h}</b> ta qaror
         {status.lastRun ? ` · oxirgi yugurish ${formatDateTime(status.lastRun.at)}` : " · hali ishlamagan"}
       </p>
+
+      {d.skipped.length > 0 && (
+        <div className="mt-4">
+          <p className="flex items-center gap-1.5 text-[13px] font-semibold text-fg">
+            <Hand size={14} className="text-warning-text" /> Sizga qoldirildi
+            <span className="rounded-full bg-warning-soft px-1.5 text-[11px] font-bold tabular-nums text-warning-text">{d.skipped.length}</span>
+          </p>
+          <p className="mt-0.5 text-[12px] text-fg-3">Claude ko&apos;rib chiqdi, lekin ishonchi yetmagani uchun o&apos;zi hal qilmadi — sababi bilan. Siz hal qilsangiz yoki holat o&apos;zgarsa, ro&apos;yxatdan tushadi.</p>
+          <ul className="mt-2 divide-y divide-line rounded-[14px] border border-warning/30">
+            {d.skipped.map((a) => (
+              <li key={a.id} className="px-3 py-2.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="shrink-0 text-[11.5px] font-semibold text-fg-3">{KIND[a.kind] ?? a.kind}</span>
+                  <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-fg" data-no-auto>
+                    {a.label}
+                  </span>
+                  <a href={a.href} className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-line-2 px-2.5 text-[11.5px] font-semibold text-fg-2 hover:text-fg">
+                    Hal qilish <ArrowUpRight size={12} />
+                  </a>
+                </div>
+                <p className="mt-1 line-clamp-2 text-[12px] leading-snug text-fg-3" data-no-auto>
+                  {a.reason}
+                </p>
+                <p className="mt-0.5 text-[11px] text-fg-4">{formatDateTime(a.createdAt)}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="mt-4">
         <p className="text-[13px] font-semibold text-fg">So&apos;nggi qarorlar</p>

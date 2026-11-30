@@ -473,6 +473,32 @@ export async function listAiActions(limit = 60) {
   return db.query.aiActions.findMany({ where: sql`${aiActions.decision} <> 'skip'`, orderBy: [desc(aiActions.createdAt)], limit });
 }
 
+/**
+ * «Sizga qoldirildi» — Claude ko'rib chiqib o'zi HAL QILMAGAN (unsure) elementlar, so'nggi 7 kun. Faqat hali ham navbatda
+ * turganlari (admin yoki keyingi yugurish hal qilganlari tushib qoladi); har biriga hal qilish joyi havolasi.
+ */
+const SKIP_HREF: Record<string, string> = { verify: "/admin#tasdiqlash", article: "/admin/blog", report: "/admin#shikoyatlar", mentor: "/admin#mentorlar", feedback: "/admin#fikrlar" };
+export async function listAiSkips(limit = 40) {
+  const rows = await db.query.aiActions.findMany({
+    where: and(eq(aiActions.decision, "skip"), isNull(aiActions.undoneAt), gte(aiActions.createdAt, new Date(Date.now() - 7 * DAY))),
+    orderBy: [desc(aiActions.createdAt)],
+    limit: 200,
+  });
+  const ids = (k: string) => rows.filter((r) => r.kind === k).map((r) => r.targetId);
+  const [sp, ar, rp, mn, fb] = await Promise.all([
+    ids("verify").length ? db.select({ id: specialists.id }).from(specialists).where(and(inArray(specialists.id, ids("verify")), eq(specialists.isVerified, false))) : [],
+    ids("article").length ? db.select({ id: articles.id }).from(articles).where(and(inArray(articles.id, ids("article")), eq(articles.reviewState, "pending"))) : [],
+    ids("report").length ? db.select({ id: reports.targetId }).from(reports).where(and(inArray(reports.targetId, ids("report")), eq(reports.status, "open"))) : [],
+    ids("mentor").length ? db.select({ id: mentors.id }).from(mentors).where(and(inArray(mentors.id, ids("mentor")), eq(mentors.isApproved, false))) : [],
+    ids("feedback").length ? db.select({ id: feedbacks.id }).from(feedbacks).where(and(inArray(feedbacks.id, ids("feedback")), eq(feedbacks.status, "open"), isNull(feedbacks.reply))) : [],
+  ]);
+  const pending = new Set([...sp, ...ar, ...rp, ...mn, ...fb].map((r) => r.id));
+  return rows
+    .filter((r) => pending.has(r.targetId))
+    .slice(0, limit)
+    .map((r) => ({ id: r.id, kind: r.kind, label: r.label, reason: r.reason, createdAt: r.createdAt.getTime(), href: SKIP_HREF[r.kind] ?? "/admin" }));
+}
+
 export async function autopilotStatus() {
   const [settings, last, today] = await Promise.all([
     getAutopilotSettings(),
