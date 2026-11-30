@@ -116,6 +116,8 @@ export const MENU_COMMAND: Record<string, string> = {
 
 const site = () => siteUrl() ?? "";
 const BANNER = () => `${site()}/bot/welcome.png`;
+/** Rasmiy Instagram sahifasi (xush kelibsiz xabarida havola) */
+export const INSTAGRAM_URL = "https://www.instagram.com/kasb.egalari/";
 
 /** Doimiy menyu: yuqorida Mini App tugmasi (https bo'lsa), keyin bo'limlar; admin uchun «🛠 Admin» qatori */
 export function menuRows(admin = false, lang: BotLang = "uz"): ReplyButton[][] {
@@ -172,13 +174,15 @@ export async function sendWelcome(chatId: string, me: BotAccount | null, firstNa
     const caption =
       lang === "ru"
         ? `${hi}\nАккаунт <b>${escapeTelegramHtml(me.name)}</b> привязан ✅\n\n` +
-          "Здесь вы:\n📦 принимаете заказы в один клик\n💬 получаете уведомления о сообщениях и оплатах\n🎓 видите курсы и платежи\n🔎 ищете специалиста любым словом\n\nПользуйтесь меню внизу 👇"
+          "Здесь вы:\n📦 принимаете заказы в один клик\n💬 получаете уведомления о сообщениях и оплатах\n🎓 видите курсы и платежи\n🔎 ищете специалиста любым словом\n\n" +
+          `📸 Мы в Instagram: <a href="${INSTAGRAM_URL}">kasb.egalari</a>\n\nПользуйтесь меню внизу 👇`
         : `${hi}\n<b>${escapeTelegramHtml(me.name)}</b> hisobingiz ulangan ✅\n\n` +
           "Bu yerda:\n" +
           "📦 buyurtmani bir bosishda qabul qilasiz\n" +
           "💬 xabar va to'lov bildirishnomalarini olasiz\n" +
           "🎓 kurslaringizni va to'lovlarni ko'rasiz\n" +
           "🔎 istalgan so'z yozsangiz — ijodkor qidiraman\n\n" +
+          `📸 Instagram sahifamiz: <a href="${INSTAGRAM_URL}">kasb.egalari</a>\n\n` +
           "Pastdagi menyudan foydalaning 👇";
     await sendTelegramPhoto(chatId, BANNER(), caption, { replyKeyboard: menuRows(me.role === "admin", lang) });
     return;
@@ -198,6 +202,7 @@ export async function sendWelcome(chatId: string, me: BotAccount | null, firstNa
         { text: L(lang, "🌐 Saytni ochish", "🌐 Открыть сайт"), url: `${site()}/` },
         { text: L(lang, "❓ Yordam", "❓ Помощь"), data: "menu:help" },
       ],
+      [{ text: L(lang, "📸 Instagram sahifamiz", "📸 Мы в Instagram"), url: INSTAGRAM_URL }],
     ],
   });
 }
