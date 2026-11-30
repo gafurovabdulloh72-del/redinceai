@@ -36,8 +36,17 @@ interface CourseData {
   audience?: string;
   language?: string;
   telegramUrl?: string;
+  /** Chegirma narxi va tugash vaqti (ms) — faqat egasi/admin tahrirlagichida */
+  salePrice?: number | null;
+  saleEndsAt?: number | null;
 }
 type LessonData = LessonFull;
+
+/** ms → `<input type="datetime-local">` qiymati (mahalliy vaqt) */
+function toLocalInput(ms: number): string {
+  const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60_000);
+  return d.toISOString().slice(0, 16);
+}
 
 export function CourseEditor({ course, lessons: initialLessons }: { course: CourseData; lessons: LessonData[] }) {
   const til = useLocale();
@@ -58,6 +67,10 @@ export function CourseEditor({ course, lessons: initialLessons }: { course: Cour
   const [audience, setAudience] = useState(course.audience ?? "");
   const [language, setLanguage] = useState(course.language ?? "uz");
   const [telegramUrl, setTelegramUrl] = useState(course.telegramUrl ?? "");
+  // Chegirma: muddati o'tgan chegirma maydonda ko'rsatilmaydi (yangisini qo'yish uchun bo'sh)
+  const saleLive = Boolean(course.salePrice && course.saleEndsAt && course.saleEndsAt > Date.now());
+  const [salePrice, setSalePrice] = useState(saleLive ? String(course.salePrice) : "");
+  const [saleEnds, setSaleEnds] = useState(saleLive && course.saleEndsAt ? toLocalInput(course.saleEndsAt) : "");
   const lines = (s: string, max: number) => s.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, max);
   const [published, setPublished] = useState(course.isPublished);
   const [savingCourse, setSavingCourse] = useState(false);
@@ -72,7 +85,14 @@ export function CourseEditor({ course, lessons: initialLessons }: { course: Cour
     }
     setSavingCourse(true);
     try {
-      const res = await fetch(`/api/mentorlik/kurslar/${course.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: title.trim(), summary: summary.trim(), coverUrl, category, level, priceFrom: Number(price) || 0, telegramUrl: telegramUrl.trim(), outcomes: lines(outcomes, MENTOR_LIMITS.outcomesMax), requirements: lines(requirements, MENTOR_LIMITS.requirementsMax), audience: audience.trim(), language }) });
+      const priceN = Number(price) || 0;
+      const saleN = Number(salePrice) || 0;
+      const saleEndsMs = saleEnds ? new Date(saleEnds).getTime() : 0;
+      if (saleN > 0) {
+        if (saleN >= priceN) throw new Error(til === "ru" ? "Цена со скидкой должна быть ниже обычной" : "Chegirma narxi asl narxdan past bo'lishi kerak");
+        if (!saleEndsMs || saleEndsMs <= Date.now()) throw new Error(til === "ru" ? "Укажите дату окончания скидки в будущем" : "Chegirma tugash vaqtini kelajakda belgilang");
+      }
+      const res = await fetch(`/api/mentorlik/kurslar/${course.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: title.trim(), summary: summary.trim(), coverUrl, category, level, priceFrom: priceN, salePrice: saleN > 0 ? saleN : null, saleEndsAt: saleN > 0 ? saleEndsMs : null, telegramUrl: telegramUrl.trim(), outcomes: lines(outcomes, MENTOR_LIMITS.outcomesMax), requirements: lines(requirements, MENTOR_LIMITS.requirementsMax), audience: audience.trim(), language }) });
       const j = (await res.json()) as { ok: boolean; error?: string; fields?: Record<string, string> };
       // Maydon xatosi (masalan, noto'g'ri Telegram havolasi) — umumiy «Ma'lumotlarni tekshiring» o'rniga aniq sabab
       if (!res.ok || !j.ok) throw new Error((j.fields && Object.values(j.fields)[0]) || j.error || tr(til, MK.notSaved));
@@ -297,6 +317,26 @@ export function CourseEditor({ course, lessons: initialLessons }: { course: Cour
               <select value={level} onChange={(e) => setLevel(e.target.value)} className="field h-10 w-full text-[13.5px]">{COURSE_LEVELS.map((l) => <option key={l.key} value={l.key}>{levelLabelTr(til, l.key)}</option>)}</select>
               <input value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder={tr(til, MK.pricePh)} className="field h-10 w-full text-[13.5px]" />
             </div>
+            {/* Chegirma muddat bilan: tugash vaqtidan keyin narx avtomatik asl holiga qaytadi (server tekshiradi) */}
+            {(Number(price) || 0) > 0 && (
+              <fieldset className="rounded-[12px] border border-line p-3">
+                <legend className="px-1 text-[12.5px] font-semibold text-fg-2">{til === "ru" ? "Скидка (необязательно)" : "Chegirma (ixtiyoriy)"}</legend>
+                <div className="grid gap-2.5 sm:grid-cols-[1fr_1.2fr_auto] sm:items-center">
+                  <input value={salePrice} onChange={(e) => setSalePrice(e.target.value.replace(/\D/g, ""))} inputMode="numeric" aria-label={til === "ru" ? "Цена со скидкой" : "Chegirma narxi"} placeholder={til === "ru" ? "Цена со скидкой, сум" : "Chegirma narxi, so'm"} className="field h-10 w-full text-[13.5px]" />
+                  <input type="datetime-local" value={saleEnds} onChange={(e) => setSaleEnds(e.target.value)} aria-label={til === "ru" ? "Окончание скидки" : "Chegirma tugashi"} className="field h-10 w-full text-[13.5px]" />
+                  {(salePrice || saleEnds) && (
+                    <button type="button" onClick={() => { setSalePrice(""); setSaleEnds(""); }} className="h-10 rounded-[10px] px-3 text-[13px] font-semibold text-fg-3 hover:text-fg">
+                      {til === "ru" ? "Убрать" : "Olib tashlash"}
+                    </button>
+                  )}
+                </div>
+                {Number(salePrice) > 0 && Number(price) > Number(salePrice) && (
+                  <p className="mt-2 text-[12.5px] text-fg-3">
+                    <span className="font-bold text-accent">-{Math.max(1, Math.round((1 - Number(salePrice) / Number(price)) * 100))}%</span> · {til === "ru" ? "после окончания цена вернётся к обычной" : "muddat tugagach narx avtomatik asl holiga qaytadi"}
+                  </p>
+                )}
+              </fieldset>
+            )}
           </div>
         </div>
         {/* Udemy uslubidagi «sotuvchi» bo'limlar — kurs sahifasida ✓ ro'yxat bo'lib chiqadi */}

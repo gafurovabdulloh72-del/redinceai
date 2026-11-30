@@ -182,3 +182,21 @@ export async function getAvailableCounts(date: string, category?: string | null)
   for (const r of rows) if (r.region in out) out[r.region] += r.n;
   return out;
 }
+
+/* ---------------- Narx oralig'i (2026-11-30) ---------------- */
+
+/** Boshlang'ich narxi [min, max] oralig'idagi mutaxassislar soni — hudud kesimida (max=0 — yuqori chegarasiz; «kelishiladi» 0 kirmaydi) */
+export async function getPriceCounts(min: number, max: number, category?: string | null): Promise<Record<string, number>> {
+  const conds: SQL[] = [await listableWhere(), sql`${specialists.priceFrom} > 0`];
+  if (min > 0) conds.push(sql`${specialists.priceFrom} >= ${min}`);
+  if (max > 0) conds.push(sql`${specialists.priceFrom} <= ${max}`);
+  if (category) conds.push(eq(specialists.category, category));
+  const rows = await db
+    .select({ region: specialists.regionSlug, n: sql<number>`count(*)` })
+    .from(specialists)
+    .where(and(...conds))
+    .groupBy(specialists.regionSlug);
+  const out = emptyCounts();
+  for (const r of rows) if (r.region in out) out[r.region] += r.n;
+  return out;
+}

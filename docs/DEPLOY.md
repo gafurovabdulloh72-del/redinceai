@@ -48,6 +48,7 @@ va baza migratsiyasi siyosatini tushuntiradi. Asosiy yo'l — **Vercel + Turso**
 | `BLOB_READ_WRITE_TOKEN` | Vercel'da ha | — | Vercel Blob (rasm yuklash). Vercel → Storage → Blob yaratilganda o'zi qo'shiladi. |
 | `UPLOAD_DIR` | Railway'da | `/data/uploads` | Blob bo'lmasa yuklamalar papkasi (Railway Volume). |
 | `SEED_ON_START` | yo'q | `0` | `0` — deploy'da seed o'tkazib yuboriladi (baza bo'sh bo'lsa ham). |
+| `HIDE_DEMO` | yo'q | `1` | Demo (seed, ID `seed-…`) mutaxassislar va ularning profil postlarini katalog/xarita/qidiruv/reels/lenta/TOP/sitemap'dan yashiradi (`src/lib/demo.ts`). Berilmasa — faqat Vercel production'da (`VERCEL_ENV=production`) yoqiladi; VPS'da `1` qo'ying, `0` — majburan ko'rsatadi. Profil havolasi ochilaveradi. |
 | `ADMIN_REQUIRE_2FA` | tavsiya | `1` | Admin uchun 2FA majburiy: yoqilsa 2FA'siz admin admin panel, admin API va Telegram admin botiga kira olmaydi (2FA sahifasiga yo'naltiriladi). **Avval barcha adminlar Kabinet → Xavfsizlik'da 2FA'ni yoqsin**, keyin qo'ying. |
 
 Platforma sozlamalari (komissiya darajalari, minimal summa, **obuna narxi / sinov / imtiyozli muddat / talab**,
@@ -178,6 +179,25 @@ gunzip -c redince-2026-10-13.sql.gz | turso db shell redince-from-dump
 Har oy bir marta tiklashni sinab ko'ring (dump'ni yangi bazaga yuklab, `npm run test:smoke` bilan tekshirish).
 
 Lokal/Railway SQLite fayli uchun: `sqlite3 /data/redince.db ".backup '/data/backup-$(date +%F).db'"`.
+
+### Haftalik avtomatik zaxira — GitHub Actions (2026-11-30)
+`.github/workflows/db-backup.yml` har yakshanba 21:23 UTC (yoki Actions → «DB backup» → *Run workflow*) prod Turso'ni
+`scripts/turso-to-sqlite.mjs` bilan bitta SQLite faylga nusxalaydi, `gzip` qiladi va **workflow artifact** sifatida
+30 kun saqlaydi (`redince-db-YYYY-MM-DD`). Faqat o'qiydi.
+- Repo secrets: `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` (yo'q bo'lsa workflow jim o'tadi). Faqat o'qish tokeni
+  yetarli: `turso db tokens create redince --read-only`.
+- Xato bo'lsa — adminga Telegram (pastdagi `TELEGRAM_BOT_TOKEN` + `ADMIN_CHAT_ID`).
+- Tiklash: artifact'ni yuklab `gunzip redince.db.gz` → VPS'da `DATABASE_URL=file:/data/redince.db`, yoki Turso'ga:
+  `turso db create redince-restore --from-file redince.db`.
+- Artifact'ni repo'ga kira oladigan har kim yuklay oladi — repo ochiq bo'lmasin (kontakt maydonlari `fe1:` shifrlangan).
+
+### Uptime va ogohlantirish — GitHub Actions (2026-11-30)
+- `.github/workflows/uptime.yml` — har 30 daqiqada `/api/health` va bosh sahifa (3 urinish, 20 s oraliq).
+- `.github/workflows/prod-check.yml` — kunlik faqat-o'qish xavfsizlik tekshiruvi.
+- Ikkalasi (va zaxira) yiqilsa `.github/scripts/tg-alert.sh` adminga Telegram xabari yuboradi.
+  Repo secrets: `TELEGRAM_BOT_TOKEN` (bot tokeni), `ADMIN_CHAT_ID` (admin chat ID — botga /start yozib,
+  `https://api.telegram.org/bot<token>/getUpdates` dan oling), ixtiyoriy `PROD_URL` (standart
+  `https://kasbegalari.vercel.app`). Sirlar bo'lmasa tekshiruv ishlaydi, faqat xabar yuborilmaydi.
 
 **Eslatma**: yuklangan rasmlar (Vercel Blob / `UPLOAD_DIR`) bazada emas — ularni alohida zaxiralang
 (Blob: `vercel blob list` + yuklab olish skripti; Railway: Volume snapshot).
@@ -354,3 +374,19 @@ Yandex Webmaster → «Индексирование → IndexNow» da so'rovlar 
 
 Env (hammasi ixtiyoriy, bo'lmasa meta teg chizilmaydi / IndexNow jim o'tadi):
 `GOOGLE_SITE_VERIFICATION`, `YANDEX_VERIFICATION`, `INDEXNOW_KEY`.
+
+## 13. Eski videolarni tezlatish (faststart)
+
+2026-11-22 dan oldin yuklangan mp4/mov fayllarning ko'pida `moov` (mundarija) fayl OXIRIDA — brauzer butun faylni yuklamaguncha o'ynatmaydi. Yangi yuklamalar klientda o'zi tuzatiladi (`src/lib/media/faststart.ts`), eskilari uchun skript:
+
+```bash
+npx tsx scripts/faststart-videos.ts --dry          # nima tuzatilishini ko'rsatadi, hech narsa yozmaydi
+npx tsx scripts/faststart-videos.ts                # tuzatadi va AYNAN shu kalit/faylga qayta yozadi
+# opsiyalar: --limit=50  --max-mb=700  --only=portfolio|posts|stories|lessons
+# VPS: docker compose exec app npx tsx scripts/faststart-videos.ts --dry
+```
+
+- Manbalar: `portfolio_items` (video), `posts.media`, `stories.media`, `lessons.video_url`. Faqat o'z saqlashimiz: R2 (`R2_PUBLIC_BASE/...` → GetObject/PutObject, `R2_*` env kerak) va lokal `/uploads/...` (`UPLOAD_DIR` yoki `public/uploads`, atomar almashtirish). Vercel Blob va tashqi havolalar o'tkazib yuboriladi.
+- Video qayta kodlanmaydi (hajm/sifat o'zgarmaydi), URL o'zgarmaydi — bazaga yozilmaydi. Idempotent: moov boshida bo'lsa tegilmaydi; natija yozishdan oldin qayta tekshiriladi, tuzatib bo'lmasa asl fayl qoladi.
+- `.env`/`.env.local` o'zi o'qiladi; prod bazasi uchun `TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN` (yoki `DATABASE_URL`) bering.
+- R2 obyektlari `immutable` kesh bilan — Custom Domain (Cloudflare CDN) ulangan bo'lsa, ishdan keyin Cloudflare'da «Purge cache» qiling.

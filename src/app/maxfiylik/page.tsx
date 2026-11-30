@@ -3,7 +3,7 @@ import Link from "next/link";
 import { LegalDocument, type LegalSection } from "@/components/auth/LegalDocument";
 import { SITE, TERMS_VERSION, VISIBILITY_FIELDS, VISIBILITY_LEVELS } from "@/lib/constants";
 import { tr } from "@/lib/i18n";
-import { LEGAL_SHELL, MAXFIYLIK, VISIBILITY_FIELD_TR, VISIBILITY_LEVEL_TR, legalDate } from "@/lib/i18n/dict/legal";
+import { LEGAL_SHELL, MAXFIYLIK, MAXFIYLIK_ADD, VISIBILITY_FIELD_TR, VISIBILITY_LEVEL_TR, legalDate } from "@/lib/i18n/dict/legal";
 import { getLocale } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -155,6 +155,19 @@ export default async function MaxfiylikPage() {
           </ul>
           <p>{t(MAXFIYLIK.uchinchiP2)}</p>
         </>
+      ),
+    },
+    {
+      id: "tolovlar",
+      title: t(MAXFIYLIK_ADD.tolovTitle),
+      body: (
+        <ul>
+          <li>{t(MAXFIYLIK_ADD.tolovL1)}</li>
+          <li>{t(MAXFIYLIK_ADD.tolovL2)}</li>
+          <li>{t(MAXFIYLIK_ADD.tolovL3)}</li>
+          <li>{t(MAXFIYLIK_ADD.tolovL4)}</li>
+          <li>{t(MAXFIYLIK_ADD.tolovL5)}</li>
+        </ul>
       ),
     },
     {

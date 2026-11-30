@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/utils";
 import { getLocale } from "@/lib/i18n/server";
 import { tr } from "@/lib/i18n";
 import { MS } from "@/lib/i18n/dict/mentorship";
+import { SITE_URL } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 
@@ -23,14 +24,33 @@ export default async function CertificatePage({ params }: { params: Promise<{ co
   const { code } = await params;
   const [c, til] = await Promise.all([getCertificate(code), getLocale()]);
   if (!c) notFound();
+  // LinkedIn «Litsenziya va sertifikatlar» bo'limiga qo'shish + Telegram ulashish (tayyor havolalar, JS'siz)
+  const certUrl = `${SITE_URL.replace(/\/$/, "")}/sertifikat/${encodeURIComponent(c.code)}`;
+  const issued = new Date(c.issuedAt);
+  const linkedIn = `https://www.linkedin.com/profile/add?${new URLSearchParams({
+    startTask: "CERTIFICATION_NAME",
+    name: c.course.slice(0, 200),
+    organizationName: "Kasb Egalari",
+    issueYear: String(issued.getUTCFullYear()),
+    issueMonth: String(issued.getUTCMonth() + 1),
+    certUrl,
+    certId: c.code,
+  }).toString()}`;
+  const telegram = `https://t.me/share/url?${new URLSearchParams({ url: certUrl, text: MS.certTitle[til](c.student, c.course) }).toString()}`;
   return (
     <div className="container-x py-6">
       <div className="mx-auto max-w-[900px]">
-        <div className="mb-4 flex items-center justify-between gap-3 print:hidden">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
           <p className="text-[13px] font-semibold text-success-text">{tr(til, MS.certValid)}</p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Ulashish — sertifikatni ijtimoiy tarmoqqa/ish beruvchiga yuborish uchun
                 (ilgari faqat chop etish bor edi, havolani qo'lda nusxalash kerak edi) */}
+            <a href={linkedIn} target="_blank" rel="noopener noreferrer" className="press inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0a66c2] px-4 text-[13px] font-semibold text-white hover:brightness-110">
+              <span aria-hidden className="text-[13px] font-bold">in</span> {til === "ru" ? "Добавить в LinkedIn" : "LinkedIn'ga qo'shish"}
+            </a>
+            <a href={telegram} target="_blank" rel="noopener noreferrer" aria-label={til === "ru" ? "Поделиться в Telegram" : "Telegram'da ulashish"} className="press inline-flex h-10 items-center rounded-full border border-line px-4 text-[13px] font-semibold text-fg hover:border-fg">
+              Telegram
+            </a>
             <ShareButton title={MS.certTitle[til](c.student, c.course)} size="md" variant="outline" iconOnly />
             <PrintButton />
           </div>

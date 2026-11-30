@@ -1,12 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { Avatar } from "@/components/ui";
 import { cn } from "@/lib/utils";
-import { StoryComposer } from "./StoryComposer";
-import { StoryViewer } from "./StoryViewer";
+
+// Tezlik (2026-11-30): muharrir (~770 qator) va ko'ruvchi bosh sahifa yuklanishida kerak emas — alohida bo'lak,
+// birinchi marta ochilganda yuklanadi (ko'ruvchi bo'lagi story'lar oldindan yuklanayotgan paytda parallel olinadi)
+const loadViewer = () => import("./StoryViewer");
+const StoryViewer = dynamic(() => loadViewer().then((m) => m.StoryViewer), { ssr: false });
+const StoryComposer = dynamic(() => import("./StoryEditor").then((m) => m.StoryEditor), { ssr: false });
 import type { AuthorStories, StoryRailItem } from "@/lib/stories/types";
 import { rectOf } from "./story-motion";
 
@@ -24,6 +29,9 @@ export function StoryRail({ rail, me, canCreate }: { rail: StoryRailItem[]; me: 
   const avatarRefs = useRef(new Map<string, HTMLElement>());
   const reqRef = useRef(0);
   const [composer, setComposer] = useState(false);
+  // Muharrir bir marta ochilgandan keyin DOM'da qoladi (yopilish animatsiyasi buzilmasin)
+  const [composerUsed, setComposerUsed] = useState(false);
+  if (composer && !composerUsed) setComposerUsed(true);
   const mine = items.find((i) => i.isMe);
   const others = items.filter((i) => !i.isMe);
   const ordered = mine ? [mine, ...others] : others;
@@ -37,6 +45,7 @@ export function StoryRail({ rail, me, canCreate }: { rail: StoryRailItem[]; me: 
   function openAt(idx: number) {
     const target = ordered[idx];
     if (!target || loading !== null) return;
+    void loadViewer();
     const req = ++reqRef.current;
     setLoading(idx);
     const show = (d: AuthorStories | null) => {
@@ -104,7 +113,7 @@ export function StoryRail({ rail, me, canCreate }: { rail: StoryRailItem[]; me: 
           onSeen={(id) => setItems((l) => l.map((x) => (x.author.id === id ? { ...x, allSeen: true } : x)))}
         />
       )}
-      <StoryComposer open={composer} onClose={() => setComposer(false)} onCreated={() => router.refresh()} />
+      {composerUsed && <StoryComposer open={composer} onClose={() => setComposer(false)} onCreated={() => router.refresh()} />}
     </>
   );
 }

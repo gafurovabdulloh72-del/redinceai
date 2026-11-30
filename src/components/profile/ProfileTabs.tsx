@@ -90,7 +90,17 @@ export function ProfileTabs({
   works: WorkLite[];
 }) {
   const t = T[til];
-  const [tab, setTab] = useState<Tab>(initialTab);
+  // Bo'sh bo'limlar (kamchilik #47): egasi bo'lmaganlarga «Postlar 0» / «Videolar 0» / «Ishlar 0» ko'rsatilmaydi;
+  // hammasi bo'sh bo'lsa — faqat «Ishlar» (bo'sh holat bilan). Egasi doim uchalasini ko'radi (kontent qo'shish uchun).
+  const visibleTabs = useMemo<Tab[]>(() => {
+    if (isOwner) return TABS;
+    const vids = counts.videos + works.filter((w) => w.type === "video").length;
+    const list = TABS.filter((k) => (k === "postlar" ? counts.posts : k === "videolar" ? vids : counts.works) > 0);
+    return list.length ? list : ["ishlar"];
+    // Faqat boshlang'ich sonlar bo'yicha — server va klient bir xil chizadi (gidratsiya)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [tab, setTab] = useState<Tab>(() => (visibleTabs.includes(initialTab) ? initialTab : visibleTabs[0]));
   const [items, setItems] = useState(() => orderPosts(initialPosts.items));
   const [cursor, setCursor] = useState(initialPosts.nextCursor);
   const [videoPosts, setVideoPosts] = useState<PostView[] | null>(null);
@@ -156,12 +166,13 @@ export function ProfileTabs({
     syncUrl({ tab: next });
   }
   function onTabKey(e: KeyboardEvent<HTMLButtonElement>) {
-    const i = TABS.indexOf(tab);
+    const L = visibleTabs;
+    const i = L.indexOf(tab);
     let next: Tab | null = null;
-    if (e.key === "ArrowRight") next = TABS[(i + 1) % TABS.length];
-    else if (e.key === "ArrowLeft") next = TABS[(i - 1 + TABS.length) % TABS.length];
-    else if (e.key === "Home") next = TABS[0];
-    else if (e.key === "End") next = TABS[TABS.length - 1];
+    if (e.key === "ArrowRight") next = L[(i + 1) % L.length];
+    else if (e.key === "ArrowLeft") next = L[(i - 1 + L.length) % L.length];
+    else if (e.key === "Home") next = L[0];
+    else if (e.key === "End") next = L[L.length - 1];
     if (!next) return;
     e.preventDefault();
     selectTab(next);
@@ -247,10 +258,10 @@ export function ProfileTabs({
   const videosSkeleton = tab === "videolar" && videosLoading && videoList.length === 0 && videoWorks.length === 0;
 
   const tabs: Array<{ key: Tab; label: string; icon: typeof Grid3x3; count: number }> = [
-    { key: "postlar", label: t.posts, icon: Grid3x3, count: n.posts },
-    { key: "videolar", label: t.videos, icon: Play, count: totalVideos },
-    { key: "ishlar", label: t.works, icon: Images, count: n.works },
-  ];
+    { key: "postlar" as Tab, label: t.posts, icon: Grid3x3, count: n.posts },
+    { key: "videolar" as Tab, label: t.videos, icon: Play, count: totalVideos },
+    { key: "ishlar" as Tab, label: t.works, icon: Images, count: n.works },
+  ].filter((x) => visibleTabs.includes(x.key));
   const tileBtn = "press block w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:rounded-[var(--r-md)]"; // telefonda burchaksiz, 2px oraliq — Instagram to'ri
 
   return (

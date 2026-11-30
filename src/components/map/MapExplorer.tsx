@@ -19,7 +19,7 @@ import { Avatar, Badge, Button, ButtonLink, IconTile, Stars, VerifiedBadge } fro
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { CATEGORIES, CATEGORY_BY_SLUG, GENDERS, REGIONS, REGION_BY_SLUG, topCategories, type Region } from "@/lib/constants";
 import type { RegionStat } from "@/lib/queries";
-import { GENDER_OPTIONS, qsOf, useSpecialistList, validCategory, validGender, validRegion, type Gender, type SerializedSpecialist } from "./filter-utils";
+import { GENDER_OPTIONS, MAP_PRICE_BUCKETS, priceBucket, qsOf, useSpecialistList, validCategory, validGender, validRegion, type Gender, type SerializedSpecialist } from "./filter-utils";
 import { cn, formatPrice, formatPriceRange, isRecent, timeAgo } from "@/lib/utils";
 
 /**
@@ -587,6 +587,10 @@ export function MapExplorer({
   const [sana, setSana] = useState<string | null>(null);
   const [avail, setAvail] = useState<{ counts: Record<string, number>; total: number } | null>(null);
   const [availLoading, setAvailLoading] = useState(false);
+  /** Narx filtri (boshlang'ich narx oralig'i): xarita ranglari va ro'yxatga ta'sir qiladi; URL'ga yozilmaydi */
+  const [priceKey, setPriceKey] = useState<string | null>(null);
+  const price = priceBucket(priceKey);
+  const [priceCounts, setPriceCounts] = useState<Record<string, number> | null>(null);
 
   /** URL: filtr + rejim ("ish" bo'lsa ?rejim=ish qo'shiladi) */
   const fullQs = (r: string | null, c: string | null, g: Gender | null, m: MapMode) => {
@@ -648,6 +652,20 @@ export function MapExplorer({
     return () => ctrl.abort();
   }, [sana, category, mode]);
 
+  /* ---------- Narx oralig'i bo'yicha hudud kesimi ---------- */
+  useEffect(() => {
+    if (!price || mode !== "mutaxassis") {
+      setPriceCounts(null);
+      return;
+    }
+    const ctrl = new AbortController();
+    fetch(`/api/map/narx?min=${price.min}&max=${price.max}${category ? `&category=${category}` : ""}`, { signal: ctrl.signal })
+      .then((r) => r.json())
+      .then((j) => setPriceCounts(j?.ok ? j.data.counts : null))
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [price, category, mode]);
+
   /* ---------- Hisoblar ---------- */
   const total = useMemo(() => REGIONS.reduce((a, r) => a + (stats[r.slug]?.total ?? 0), 0), [stats]);
 
@@ -659,9 +677,10 @@ export function MapExplorer({
   const counts = useMemo(() => {
     if (mode === "ish") return jobRegionCounts;
     if (avail) return avail.counts;
+    if (priceCounts) return priceCounts;
     if (!category) return undefined;
     return Object.fromEntries(REGIONS.map((r) => [r.slug, stats[r.slug]?.byCategory[category] ?? 0]));
-  }, [mode, jobRegionCounts, avail, category, stats]);
+  }, [mode, jobRegionCounts, avail, priceCounts, category, stats]);
 
   const countFor = (slug: string) => (counts ? (counts[slug] ?? 0) : (stats[slug]?.total ?? 0));
   const scopeTotal = counts ? REGIONS.reduce((a, r) => a + (counts[r.slug] ?? 0), 0) : total;
@@ -675,13 +694,13 @@ export function MapExplorer({
   );
 
   /* ---------- Ro'yxat: umumiy hook (kesh + abort + xato/qayta urinish) — HomeMapSection bilan bitta kod ---------- */
-  const { key, list, loading, error, retry } = useSpecialistList(region, category, gender, LIMIT);
+  const { key, list, loading, error, retry } = useSpecialistList(region, category, gender, LIMIT, true, price ? { min: price.min, max: price.max } : null);
 
   const regionInfo = region ? REGION_BY_SLUG[region] : null;
   const cat = category ? CATEGORY_BY_SLUG[category] : null;
   const genderInfo = gender ? GENDERS.find((g) => g.value === gender) : undefined;
   /* Jins tanlanganda hudud statistikasida son yo'q — faqat ro'yxat javobidan olamiz */
-  const shown: number | null = list && !loading ? list.total : gender ? null : region ? countFor(region) : scopeTotal;
+  const shown: number | null = list && !loading ? list.total : gender || (price && !priceCounts) ? null : region ? countFor(region) : scopeTotal;
   const shownLabel = shown == null ? "…" : String(shown);
   /** Jins tanlanganda son hudud statistikasidan emas, ro'yxat javobidan — shuni aniq aytamiz */
   const shownUnit = genderInfo ? `${genderInfo.label.toLowerCase()} mutaxassis ko'rsatilgan` : "mutaxassis";
@@ -893,6 +912,20 @@ export function MapExplorer({
               );
             })}
           </ScrollRow>
+          {/* Narx oralig'i — xarita ranglari va ro'yxatni filtrlaydi */}
+          <div className="mt-2 flex items-center gap-2">
+            <span className="shrink-0 px-1 text-[12px] font-bold uppercase tracking-[0.14em] text-fg-3">Narx</span>
+            <ScrollRow label="Narx oralig'i" className="-mr-4 min-w-0 flex-1 sm:mr-0" rowClassName="flex gap-1.5 pb-1 pr-4 sm:pr-0">
+              <Chip active={!priceKey} onClick={() => setPriceKey(null)} className="snap-start">
+                Hammasi
+              </Chip>
+              {MAP_PRICE_BUCKETS.map((b) => (
+                <Chip key={b.key} active={priceKey === b.key} onClick={() => setPriceKey(priceKey === b.key ? null : b.key)} className="snap-start whitespace-nowrap">
+                  {b.label}
+                </Chip>
+              ))}
+            </ScrollRow>
+          </div>
         </div>
 
         {/* Natijalar */}

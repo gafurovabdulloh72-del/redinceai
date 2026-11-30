@@ -7,7 +7,7 @@ import { uid, slugify, escapeLike } from "@/lib/utils";
 import { ApiError } from "@/lib/api";
 import type { CourseInput, LessonInput, MentorApplyInput, MentorProfileInput, CourseReviewInput } from "./validators";
 import { createGroup, updateGroup } from "@/lib/groups/service";
-import { MENTOR_LIMITS, type CourseLevel } from "./format";
+import { COURSE_SALE_MAX_DAYS, MENTOR_LIMITS, activeSale, type ActiveSale, type CourseLevel } from "./format";
 import { maybeIssueCertificate, myCertificateCode, mySubmission, publicQuiz, quizPassed, type QuizPublic } from "./learning";
 import { learningStreak } from "./streak";
 
@@ -34,6 +34,8 @@ export interface CourseCard {
   category: string;
   level: string;
   priceFrom: number;
+  /** Amaldagi chegirma (muddati o'tsa null) — narx asl `priceFrom` emas, `sale.price` */
+  sale: ActiveSale | null;
   lessonsCount: number;
   studentsCount: number;
   rating: number;
@@ -80,6 +82,36 @@ export async function listMentors(limit = 12): Promise<MentorLite[]> {
   return rows.map(mentorLite);
 }
 
+/** Ustozlar reytingi saralashi: `rating` — reyting (teng bo'lsa sharhlar soni), `students` — o'quvchilar, `courses` — kurslar */
+export type MentorRankSort = "rating" | "students" | "courses";
+export interface MentorRankItem extends MentorLite {
+  reviewsCount: number;
+  expertise: string[];
+}
+
+/**
+ * /mentorlik/ustozlar — tasdiqlangan (sahifasi bor) ustozlar reytingi. Yo'nalish filtri `mentors.expertise` JSON
+ * massivi bo'yicha (`json_each`). Faqat ommaviy maydonlar — kontakt yo'q.
+ */
+export async function rankMentors(opts: { category?: string; sort?: MentorRankSort; limit?: number } = {}): Promise<MentorRankItem[]> {
+  const sort = opts.sort ?? "rating";
+  const conds = [eq(mentors.isApproved, true), sql`${mentors.slug} is not null`];
+  if (opts.category) conds.push(sql`exists (select 1 from json_each(${mentors.expertise}) je where je.value = ${opts.category})`);
+  const orderBy =
+    sort === "students"
+      ? [desc(mentors.studentsCount), desc(mentors.rating)]
+      : sort === "courses"
+        ? [desc(mentors.coursesCount), desc(mentors.studentsCount)]
+        : [desc(mentors.rating), desc(mentors.reviewsCount), desc(mentors.studentsCount)];
+  const rows = await db.query.mentors.findMany({
+    where: and(...conds),
+    orderBy,
+    limit: Math.min(Math.max(opts.limit ?? 60, 1), 100),
+    with: { user: { columns: { name: true, avatarUrl: true } } },
+  });
+  return rows.map((r) => ({ ...mentorLite(r), reviewsCount: r.reviewsCount, expertise: r.expertise ?? [] }));
+}
+
 function toCard(c: typeof courses.$inferSelect & { mentor: { userId: string; slug: string | null; user: { name: string; avatarUrl: string | null }; headline: string } }): CourseCard {
   return {
     id: c.id,
@@ -90,6 +122,7 @@ function toCard(c: typeof courses.$inferSelect & { mentor: { userId: string; slu
     category: c.category,
     level: c.level,
     priceFrom: c.priceFrom,
+    sale: activeSale(c),
     lessonsCount: c.lessonsCount,
     studentsCount: c.studentsCount,
     rating: c.rating,
@@ -363,9 +396,29 @@ async function ownedCourse(userId: string, courseId: string, isAdmin = false) {
   return c;
 }
 
+/**
+ * Chegirma maydonlari: berilmasa — tegilmaydi (lekin yangi narxdan katta/teng qolgan chegirma tozalanadi),
+ * null — o'chiriladi. Qoidalar: narx > 0, sale < narx, tugash vaqti kelajakda va ≤ 90 kun.
+ */
+function saleFields(input: CourseInput, current: { salePrice: number | null; saleEndsAt: Date | null }): { salePrice?: number | null; saleEndsAt?: Date | null } {
+  if (input.salePrice === undefined) {
+    if (current.salePrice != null && (input.priceFrom <= 0 || current.salePrice >= input.priceFrom)) return { salePrice: null, saleEndsAt: null };
+    return {};
+  }
+  if (input.salePrice === null) return { salePrice: null, saleEndsAt: null };
+  if (input.priceFrom <= 0) throw new ApiError(422, "Bepul kursga chegirma qo'yib bo'lmaydi");
+  if (input.salePrice >= input.priceFrom) throw new ApiError(422, "Chegirma narxi asl narxdan past bo'lishi kerak");
+  const ends = input.saleEndsAt ?? 0;
+  const now = Date.now();
+  if (ends <= now) throw new ApiError(422, "Chegirma tugash vaqti kelajakda bo'lishi kerak");
+  if (ends > now + COURSE_SALE_MAX_DAYS * 86_400_000) throw new ApiError(422, `Chegirma ${COURSE_SALE_MAX_DAYS} kundan uzoq bo'lmaydi`);
+  return { salePrice: input.salePrice, saleEndsAt: new Date(ends) };
+}
+
 export async function updateCourse(userId: string, courseId: string, input: CourseInput, isAdmin = false) {
-  await ownedCourse(userId, courseId, isAdmin);
-  await db.update(courses).set({ title: input.title, summary: input.summary, coverUrl: input.coverUrl ?? null, category: input.category, level: input.level as CourseLevel, priceFrom: input.priceFrom, outcomes: input.outcomes, requirements: input.requirements, audience: input.audience, language: input.language, ...(input.telegramUrl !== undefined ? { telegramUrl: input.telegramUrl } : {}), updatedAt: new Date() }).where(eq(courses.id, courseId));
+  const current = await ownedCourse(userId, courseId, isAdmin);
+  const sale = saleFields(input, current);
+  await db.update(courses).set({ ...sale, title: input.title, summary: input.summary, coverUrl: input.coverUrl ?? null, category: input.category, level: input.level as CourseLevel, priceFrom: input.priceFrom, outcomes: input.outcomes, requirements: input.requirements, audience: input.audience, language: input.language, ...(input.telegramUrl !== undefined ? { telegramUrl: input.telegramUrl } : {}), updatedAt: new Date() }).where(eq(courses.id, courseId));
 }
 
 export async function setCoursePublished(userId: string, courseId: string, publish: boolean, isAdmin = false) {
@@ -499,7 +552,7 @@ export async function getCourseForOwner(userId: string, courseId: string, isAdmi
   if (c.mentor.userId !== userId && !isAdmin) return null;
   const lessonRows = await db.query.lessons.findMany({ where: eq(lessons.courseId, courseId), orderBy: [asc(lessons.position)] });
   return {
-    course: { id: c.id, slug: c.slug, title: c.title, summary: c.summary, coverUrl: c.coverUrl, category: c.category, level: c.level, priceFrom: c.priceFrom, isPublished: c.isPublished, lessonsCount: c.lessonsCount, studentsCount: c.studentsCount, outcomes: c.outcomes ?? [], requirements: c.requirements ?? [], audience: c.audience ?? "", language: c.language ?? "uz", telegramUrl: c.telegramUrl ?? "" },
+    course: { id: c.id, slug: c.slug, title: c.title, summary: c.summary, coverUrl: c.coverUrl, category: c.category, level: c.level, priceFrom: c.priceFrom, isPublished: c.isPublished, lessonsCount: c.lessonsCount, studentsCount: c.studentsCount, outcomes: c.outcomes ?? [], requirements: c.requirements ?? [], audience: c.audience ?? "", language: c.language ?? "uz", telegramUrl: c.telegramUrl ?? "", salePrice: c.salePrice ?? null, saleEndsAt: c.saleEndsAt ? c.saleEndsAt.getTime() : null },
     lessons: lessonRows.map((l) => ({ id: l.id, position: l.position, title: l.title, body: l.body, videoUrl: l.videoUrl, durationMin: l.durationMin, section: l.section ?? "", isPreview: l.isPreview, materials: l.materials ?? [], chapters: l.chapters ?? [], quiz: l.quiz ?? null, assignment: l.assignment })),
   };
 }
@@ -642,7 +695,7 @@ export async function getMentorPageBySlug(slug: string, viewer: { id: string; ad
   return {
     profile,
     isOwner: Boolean(viewer && viewer.id === m.userId),
-    courses: courseRows.map((c) => ({ id: c.id, slug: c.slug, title: c.title, summary: c.summary, coverUrl: c.coverUrl, category: c.category, level: c.level, priceFrom: c.priceFrom, lessonsCount: c.lessonsCount, studentsCount: c.studentsCount, rating: c.rating })),
+    courses: courseRows.map((c) => ({ id: c.id, slug: c.slug, title: c.title, summary: c.summary, coverUrl: c.coverUrl, category: c.category, level: c.level, priceFrom: c.priceFrom, sale: activeSale(c), lessonsCount: c.lessonsCount, studentsCount: c.studentsCount, rating: c.rating })),
   };
 }
 

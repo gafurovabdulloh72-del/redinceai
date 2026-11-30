@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { videoEmbed } from "@/lib/media/embed";
 import { EmbedFrame } from "@/components/ui/EmbedFrame";
+import { BeforeAfter } from "@/components/specialists/PortfolioGallery";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -503,6 +504,11 @@ function WorkBody({ work, author, til, onClose }: { work: WorkLite; author: Moda
       {embed ? (
         <div className="flex min-h-[260px] flex-1 items-center justify-center bg-black sm:min-h-[360px]">
           <EmbedFrame embed={embed} title={work.title} />
+        </div>
+      ) : work.type === "image" && work.beforeUrl ? (
+        // Oldin/keyin juftligi — sudraladigan taqqoslash slayderi
+        <div className="flex min-h-[260px] flex-1 items-center justify-center bg-black p-3 sm:min-h-[360px]">
+          <BeforeAfter before={work.beforeUrl} after={work.url} title={work.title} />
         </div>
       ) : media.length > 0 && playable ? (
         <MediaPane media={media} alt={work.title} til={til} />

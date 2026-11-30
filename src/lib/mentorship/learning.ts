@@ -204,6 +204,61 @@ export async function addLessonComment(lessonId: string, userId: string, admin: 
   return { id };
 }
 
+/** Javobsiz savol eslatmasi: 48 soat javobsiz qolsa ustozga bir marta; 14 kundan eski savollarga tegilmaydi (birinchi ishga tushishda ommaviy xabar ketmasin) */
+export const QA_REMIND_AFTER_MS = 48 * 60 * 60 * 1000;
+const QA_REMIND_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+
+/**
+ * Kunlik cron (v): talaba savoliga ustoz (yoki boshqa hech kim — faqat ustoz javobi hisobga olinadi) 48 soat ichida
+ * javob bermagan bo'lsa ustozga BIR MARTALIK eslatma. `mentor_reminded_at` CAS bilan band qilinadi — ikki parallel cron
+ * ikki marta yubormaydi. Bir ustozga bitta ishga tushishda ko'pi bilan bitta jamlangan xabar.
+ */
+export async function remindUnansweredLessonQuestions(now = Date.now()): Promise<{ reminded: number }> {
+  const before = new Date(now - QA_REMIND_AFTER_MS);
+  const after = new Date(now - QA_REMIND_WINDOW_MS);
+  const rows = await db
+    .select({ id: lessonComments.id, lessonId: lessonComments.lessonId, mentorUserId: mentors.userId, lessonTitle: lessons.title, body: lessonComments.body })
+    .from(lessonComments)
+    .innerJoin(lessons, eq(lessons.id, lessonComments.lessonId))
+    .innerJoin(courses, eq(courses.id, lessons.courseId))
+    .innerJoin(mentors, eq(mentors.id, courses.mentorId))
+    .where(
+      and(
+        sql`${lessonComments.parentId} is null`,
+        sql`${lessonComments.mentorRemindedAt} is null`,
+        sql`${lessonComments.userId} != ${mentors.userId}`,
+        sql`${lessonComments.createdAt} <= ${before.getTime()}`,
+        sql`${lessonComments.createdAt} >= ${after.getTime()}`,
+        sql`not exists (select 1 from lesson_comments r where r.parent_id = ${lessonComments.id} and r.user_id = ${mentors.userId})`,
+      ),
+    )
+    .limit(300);
+  const byMentor = new Map<string, Array<(typeof rows)[number]>>();
+  for (const r of rows) {
+    // CAS: faqat hali belgilanmagan qatorni band qilamiz
+    const res = await db
+      .update(lessonComments)
+      .set({ mentorRemindedAt: new Date(now) })
+      .where(and(eq(lessonComments.id, r.id), sql`${lessonComments.mentorRemindedAt} is null`))
+      .returning({ id: lessonComments.id });
+    if (!res.length) continue;
+    const list = byMentor.get(r.mentorUserId) ?? [];
+    list.push(r);
+    byMentor.set(r.mentorUserId, list);
+  }
+  let reminded = 0;
+  for (const [mentorUserId, list] of byMentor) {
+    const first = list[0];
+    const title = list.length === 1 ? `Javobsiz savol: ${first.lessonTitle}` : `${list.length} ta savol javob kutmoqda`;
+    await notify(mentorUserId, "post_comment", title, list.length === 1 ? first.body.slice(0, 140) : "Talabalar 2 kundan beri javob kutmoqda — dars sahifasida javob bering.", `/mentorlik/dars/${first.lessonId}#izoh-${first.id}`, { skipMail: list.length === 1 })
+      .then(() => {
+        reminded += list.length;
+      })
+      .catch(() => undefined);
+  }
+  return { reminded };
+}
+
 export async function setCommentHelpful(commentId: string, userId: string, admin: boolean, value: boolean) {
   const cm = await db.query.lessonComments.findFirst({ where: eq(lessonComments.id, commentId) });
   if (!cm) throw new ApiError(404, "Izoh topilmadi");

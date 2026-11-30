@@ -9,6 +9,7 @@ import { courses } from "@/lib/db/schema";
 import { briefUsers } from "@/lib/groups/service";
 import { getSettings } from "@/lib/payments/settings";
 import { listableCondition } from "@/lib/subscriptions/access";
+import { notDemoCondition } from "@/lib/demo";
 import { privateProfileCondition } from "@/lib/privacy/private-profile";
 import { postNotHiddenCondition } from "@/lib/moderation";
 import { isVideoAttachment } from "@/components/chat/attachments";
@@ -228,6 +229,7 @@ export async function exploreSearch(qRaw: string, type: ExploreType = "all", { n
               postNotHiddenCondition(viewer),
               // Profil posti: yopiq profil + «yaqin do'stlar» auditoriyasi (ilgari auditoriya tekshirilmay, qidiruvda chiqib qolardi)
               or(isNotNull(posts.groupId), and(privateProfileCondition(posts.authorId, viewer), postAudienceCondition(viewer))),
+              or(isNotNull(posts.groupId), notDemoCondition(users.id, users.role)),
               viewer ? notBlockedCondition(posts.authorId, viewer.id) : undefined,
               type === "video" ? POST_VIDEO : undefined,
               needle ? or(ciLike(posts.body, nq), ciLike(users.name, nq)) : sql`${posts.media} != '[]'`,

@@ -155,6 +155,51 @@ export interface NotifyOptions {
   skipTelegram?: boolean;
   /** Yangi buyurtma bildirishnomasi: «Qabul qilish / Rad etish» tugmalari shu buyurtmaga bog'lanadi (berilmasa href'dan olinadi) */
   orderId?: string;
+  /**
+   * Yig'ma bildirishnoma (admin «99+» to'lib ketmasin): shu kalitli O'QILMAGAN qator `windowMs` ichida bo'lsa yangi qator
+   * yozilmaydi — soni oshadi, sarlavha `title(n)` bilan yangilanadi va qator tepaga ko'tariladi. Takroriy hodisada
+   * tashqi kanallar (email/Telegram/push) qayta yuborilmaydi — birinchisi yetarli.
+   */
+  group?: NotifyGroup;
+}
+
+export interface NotifyGroup {
+  key: string;
+  /** n ≥ 2 bo'lganda sarlavha (masalan «Yangi mutaxassislar: 5 ta») */
+  title: (n: number) => string;
+  /** Standart 24 soat */
+  windowMs?: number;
+}
+
+/** Adminlarga keladigan takroriy hodisalar uchun yig'ma kalitlar (bitta joyda — sarlavhalar bir xil bo'lsin) */
+export const ADMIN_GROUPS = {
+  newSpecialist: { key: "adm:new-specialist", title: (n: number) => `Yangi mutaxassislar: ${n} ta` },
+  report: { key: "adm:report", title: (n: number) => `Yangi shikoyatlar: ${n} ta` },
+  autoHidden: { key: "adm:auto-hidden", title: (n: number) => `Avtomatik yashirilgan kontent: ${n} ta` },
+  suspectReview: { key: "adm:suspect-review", title: (n: number) => `Shubhali sharhlar: ${n} ta` },
+  article: { key: "adm:article", title: (n: number) => `Tasdiq kutayotgan maqolalar: ${n} ta` },
+  feedback: { key: "adm:feedback", title: (n: number) => `Yangi fikrlar: ${n} ta` },
+  verifyRequest: { key: "adm:verify-request", title: (n: number) => `Tasdiq so'rovlari: ${n} ta` },
+  mentorApp: { key: "adm:mentor-app", title: (n: number) => `Mentor arizalari: ${n} ta` },
+} satisfies Record<string, NotifyGroup>;
+
+/** Yig'ma qatorni yangilash; topilsa true (yangi qator yozilmaydi) */
+async function bumpGroupedNotification(userId: string, g: NotifyGroup, body: string | null | undefined, href: string | null | undefined): Promise<boolean> {
+  const since = new Date(Date.now() - (g.windowMs ?? 24 * 60 * 60 * 1000));
+  const row = await db.query.notifications.findFirst({
+    where: and(eq(notifications.userId, userId), eq(notifications.groupKey, g.key), isNull(notifications.readAt), gt(notifications.createdAt, since)),
+    columns: { id: true, groupCount: true },
+    orderBy: desc(notifications.createdAt),
+  });
+  if (!row) return false;
+  const n = (row.groupCount ?? 1) + 1;
+  // CAS: parallel hodisalar sonni yo'qotmasin (soni o'zgarmagan bo'lsagina yoziladi)
+  const res = await db
+    .update(notifications)
+    .set({ groupCount: n, title: cutPlain(g.title(n), 160), body: body ? cutPlain(body, 600) : null, href: href ?? null, createdAt: new Date() })
+    .where(and(eq(notifications.id, row.id), eq(notifications.groupCount, row.groupCount), isNull(notifications.readAt)));
+  if ((res.rowsAffected ?? 0) > 0) return true;
+  return bumpGroupedNotification(userId, g, body, href);
 }
 
 /** Email havolasi uchun sayt manzili: sozlamadagi kanonik manzil, dev'da — lokal server */
@@ -488,6 +533,7 @@ export async function notify(userId: string, type: NotificationType, title: stri
     /* chat — faqat tashqi kanallar */
   } else
   try {
+    if (opts.group && (await bumpGroupedNotification(userId, opts.group, body, href))) return;
     await db.insert(notifications).values({
       id: uid(),
       userId,
@@ -495,6 +541,7 @@ export async function notify(userId: string, type: NotificationType, title: stri
       title: cutPlain(title, 160),
       body: body ? cutPlain(body, 600) : null,
       href: href ?? null,
+      groupKey: opts.group?.key ?? null,
     });
   } catch (e) {
     console.error("[notify]", type, e);
@@ -524,7 +571,7 @@ export async function notify(userId: string, type: NotificationType, title: stri
  * `dedupeMs` berilsa, shu muddat ichida bir xil (tur + sarlavha + matn) xabar bo'lsa qayta yozilmaydi —
  * provayder takroriy chaqiruvlari (masalan Payme CancelTransaction) adminni xabar bilan to'ldirmasin.
  */
-export async function notifyAdmins(type: NotificationType, title: string, body?: string | null, href?: string | null, opts: { dedupeMs?: number; skipMail?: boolean; siteOnly?: boolean } = {}): Promise<void> {
+export async function notifyAdmins(type: NotificationType, title: string, body?: string | null, href?: string | null, opts: { dedupeMs?: number; skipMail?: boolean; siteOnly?: boolean; group?: NotifyGroup } = {}): Promise<void> {
   try {
     if (opts.dedupeMs) {
       const dup = await db.query.notifications.findFirst({
@@ -535,7 +582,7 @@ export async function notifyAdmins(type: NotificationType, title: string, body?:
     }
     const admins = await db.query.users.findMany({ where: eq(users.role, "admin"), columns: { id: true } });
     // `skipMail` — emailsiz (sayt + Telegram + push); `siteOnly` — faqat sayt (chaqiruvchi Telegramga o'zi tugmali xabar yuboradi)
-    const pass: NotifyOptions = { ...(opts.skipMail ? { skipMail: true } : {}), ...(opts.siteOnly ? { siteOnly: true } : {}) };
+    const pass: NotifyOptions = { ...(opts.skipMail ? { skipMail: true } : {}), ...(opts.siteOnly ? { siteOnly: true } : {}), ...(opts.group ? { group: opts.group } : {}) };
     await Promise.all(admins.map((a) => notify(a.id, type, title, body, href, pass)));
   } catch (e) {
     console.error("[notifyAdmins]", type, e);

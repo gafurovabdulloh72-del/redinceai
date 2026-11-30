@@ -60,6 +60,7 @@ import { RateCalculator } from "@/components/specialists/RateCalculator";
 import { ShortLink } from "@/components/specialists/ShortLink";
 import { CompareButton } from "@/components/specialists/CompareButton";
 import { CompareTray } from "@/components/specialists/CompareTray";
+import { effectiveResponseHours } from "@/lib/response-time-shared";
 import { SkillChips } from "@/components/specialists/SkillChips";
 import { RecentViewRecorder, RecentlyViewed } from "@/components/specialists/RecentlyViewed";
 import { ReviewSort, parseReviewSort } from "@/components/specialists/ReviewSort";
@@ -96,6 +97,7 @@ import {
   hasCompletedOrderWith,
   ratingDistribution,
   recordProfileView,
+  classifyViewSource,
   responseTimeLabel,
 } from "@/lib/queries";
 import { creatorBadges, type CreatorBadge } from "@/lib/badges";
@@ -298,7 +300,9 @@ export default async function SpecialistPage({ params, searchParams }: { params:
     const ip = clientIpFromHeaders(hdrs);
     const viewerKey = viewer ? `u:${viewer.id}` : `a:${createHash("sha256").update(`${ip}|${hdrs.get("user-agent") ?? ""}`).digest("hex").slice(0, 24)}`;
     try {
-      void recordProfileView(raw.id, viewerKey).catch(() => {});
+      // Manba — faqat Referer xosti bo'yicha dag'al guruh (to'liq manzil saqlanmaydi)
+      const source = classifyViewSource(hdrs.get("referer"), (hdrs.get("x-forwarded-host") ?? hdrs.get("host") ?? "").split(":")[0]);
+      void recordProfileView(raw.id, viewerKey, source).catch(() => {});
     } catch {
       /* noop */
     }
@@ -333,7 +337,7 @@ export default async function SpecialistPage({ params, searchParams }: { params:
     : null;
   // Sharh — faqat shu mutaxassis bilan YAKUNLANGAN buyurtmasi borlardan (server ham tekshiradi); mavjud sharh tahrirlanaveradi.
   // Adminga ham istisno yo'q — sharh faqat haqiqiy ish tajribasidan (moderatsiya/DELETE huquqi saqlanadi).
-  const canReview = Boolean(viewer) && !isOwner && (hasDoneOrder || Boolean(myReview));
+  const canReview = Boolean(viewer) && !isOwner && (hasDoneOrder || contactUnlocked || Boolean(myReview));
   const needsOrder = Boolean(viewer) && !isOwner && !canReview;
   const profilePath = `/mutaxassislar/${raw.slug}`;
   const loginHref = `/auth/kirish?next=${encodeURIComponent(profilePath)}`;
@@ -404,12 +408,14 @@ export default async function SpecialistPage({ params, searchParams }: { params:
   if (genderLabel) metaParts.splice(1, 0, genderLabel);
 
   // Ijtimoiy isbot (E86/F12/F68): faqat bor ko'rsatkichlar — yangi profilda "0 ta" chiqmaydi
-  const responseLabel = responseTimeLabel(proof.responseHours, til);
+  // DM medianasi (≥3 suhbat) birinchi, bo'lmasa buyurtmalar bo'yicha o'rtacha (lib/response-time.ts)
+  const responseLabel = responseTimeLabel(effectiveResponseHours(raw, proof.responseHours), til);
   const activity = activityBucket(raw.user.lastLoginAt);
   const proofChips: Array<{ icon: typeof Briefcase; text: string; title?: string }> = [];
   if (PROFILE_HIRING && proof.completed > 0) proofChips.push({ icon: PackageCheck, text: PROFIL.completedOrders[til](proof.completed), title: tr(til, PROFIL.completedOrdersHint) });
   if (PROFILE_HIRING && proof.repeatClients > 0) proofChips.push({ icon: Repeat2, text: PROFIL.repeatClients[til](proof.repeatClients), title: tr(til, PROFIL.repeatClientsHint) });
-  if (responseLabel) proofChips.push({ icon: Clock3, text: responseLabel, title: tr(til, PROFIL.responseHint) });
+  const dmBased = effectiveResponseHours(raw) != null;
+  if (responseLabel) proofChips.push({ icon: Clock3, text: responseLabel, title: dmBased ? (til === "ru" ? "Медиана первого ответа в чате за последние 30 дней" : "So'nggi 30 kunda chatdagi birinchi javob medianasi") : tr(til, PROFIL.responseHint) });
   if (activity) proofChips.push({ icon: Activity, text: PROFIL.lastActivity[til](tr(til, FAOLLIK[activity])) });
   const verifiedSet = new Set(verifiedIds);
 
@@ -663,7 +669,7 @@ export default async function SpecialistPage({ params, searchParams }: { params:
                   <MonitorPlay size={15} /> <span className="max-sm:hidden">{til === "ru" ? "Портфолио" : "Portfolio"}</span>
                 </ButtonLink>
               )}
-              <ShareButton title={`${sp.user.name} — ${sp.title}`} url={shortUrl ?? undefined} qrDownloadHref={qrHref} size="md" variant="outline" iconOnly />
+              <ShareButton title={`${sp.user.name} — ${sp.title}`} url={shortUrl ?? undefined} qrDownloadHref={qrHref} storyImageHref={isOwner ? `/api/og/profil/${sp.slug}?f=story&yuklab=1` : undefined} size="md" variant="outline" iconOnly />
             </li>
           </ul>
         </div>
@@ -1016,7 +1022,7 @@ export default async function SpecialistPage({ params, searchParams }: { params:
                 <div className="min-w-0 flex-1">{cta}</div>
                 {!isOwner && !blockedAny && <FollowButton userId={raw.userId} initialFollowing={follow.following} initialCount={follow.followersCount} loggedIn={Boolean(viewer)} size="lg" compact initialRequested={follow.requested} />}
                 {!isOwner && <FavoriteButton specialistId={sp.id} variant="outline" size="lg" />}
-                <ShareButton title={`${sp.user.name} — ${sp.title}`} url={shortUrl ?? undefined} qrDownloadHref={qrHref} variant="outline" size="lg" iconOnly />
+                <ShareButton title={`${sp.user.name} — ${sp.title}`} url={shortUrl ?? undefined} qrDownloadHref={qrHref} storyImageHref={isOwner ? `/api/og/profil/${sp.slug}?f=story&yuklab=1` : undefined} variant="outline" size="lg" iconOnly />
               </div>
               <FollowersDialog userId={raw.userId} followers={follow.followersCount} following={follow.followingCount} loggedIn={Boolean(viewer)} viewerId={viewer?.id ?? null} className="mt-3 justify-center" />
               {PROFILE_HIRING && !isOwner && !inactive && (

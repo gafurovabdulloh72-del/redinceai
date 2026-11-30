@@ -293,12 +293,33 @@ export async function reviewArticle(id: string, action: "approve" | "reject", no
     if (action === "approve") await notify(cur.authorId, "account", "Maqolangiz e'lon qilindi", cur.title, `/blog/${cur.slug}`);
     else await notify(cur.authorId, "account", "Maqolangiz rad etildi", `${cur.title} — ${reason}`, "/kabinet/maqolalar");
   }
+  // Hamjamiyat maqolasi BIRINCHI marta e'lon qilinganda — rasmiy kanalga e'lon (tahrirdan keyingi qayta tasdiqda takrorlanmaydi)
+  if (action === "approve" && !cur.publishedAt) await announceArticleInChannel(cur);
+}
+
+/** Rasmiy kanalga «Yangi maqola» posti: sarlavha + qisqa tavsif + /blog/<slug>. Xato tasdiqni to'xtatmaydi. */
+async function announceArticleInChannel(a: Pick<Article, "slug" | "title" | "excerpt" | "body" | "authorId">): Promise<void> {
+  try {
+    const { groups } = await import("@/lib/db/schema");
+    const ch = await db.query.groups.findFirst({ where: and(eq(groups.isOfficial, true), eq(groups.kind, "channel")) });
+    if (!ch) return;
+    const author = a.authorId ? await db.query.users.findFirst({ where: eq(users.id, a.authorId), columns: { name: true } }) : null;
+    const excerpt = (a.excerpt || a.body.replace(/[#>*_\-[\]()]/g, " ").replace(/\s+/g, " ")).trim().slice(0, 240);
+    const { SITE_URL } = await import("@/lib/site-url");
+    const link = `${SITE_URL.replace(/\/$/, "")}/blog/${a.slug}`;
+    const body = [`📝 Yangi maqola: ${a.title}`, author?.name ? `Muallif: ${author.name}` : "", excerpt, link].filter(Boolean).join("\n\n").slice(0, 2000);
+    const { createPost } = await import("@/lib/groups/service");
+    await createPost(ch, ch.ownerId, body, []);
+  } catch (e) {
+    console.warn("[blog] kanalga e'lon yuborilmadi", e instanceof Error ? e.message : e);
+  }
 }
 
 async function notifyAdminsAboutArticle(title: string, author: string | null): Promise<void> {
+  void import("@/lib/ai/autopilot").then((m) => m.kickAutopilot("moderation")).catch(() => undefined);
   try {
-    const { notifyAdmins } = await import("@/lib/notifications");
-    await notifyAdmins("report", "Yangi maqola tasdiq kutmoqda", `${author ? `${author}: ` : ""}${title}`, "/admin/blog", { skipMail: true });
+    const { ADMIN_GROUPS, notifyAdmins } = await import("@/lib/notifications");
+    await notifyAdmins("report", "Yangi maqola tasdiq kutmoqda", `${author ? `${author}: ` : ""}${title}`, "/admin/blog", { skipMail: true, group: ADMIN_GROUPS.article });
   } catch {
     /* bildirishnoma xatosi maqolani to'xtatmasin */
   }

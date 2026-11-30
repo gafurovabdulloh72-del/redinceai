@@ -114,3 +114,31 @@ export const MENTOR_FEATURES = {
   /** Ustoz sahifasidagi yutuq belgilari */
   badges: false,
 } as const;
+
+/* ------------------------------------------------------------------ */
+/* Kurs chegirmasi (klientga xavfsiz — karta/sahifa va server bitta qoidadan foydalanadi) */
+/* ------------------------------------------------------------------ */
+/** Chegirma eng uzog'i 90 kun */
+export const COURSE_SALE_MAX_DAYS = 90;
+export interface CourseSaleInput {
+  priceFrom: number;
+  salePrice?: number | null;
+  saleEndsAt?: Date | number | null;
+}
+export interface ActiveSale {
+  price: number;
+  old: number;
+  pct: number;
+  endsAt: number;
+}
+/** Amaldagi chegirma: narx > 0, 0 < sale < narx va muddat tugamagan bo'lsa; aks holda null */
+export function activeSale(c: CourseSaleInput, now = Date.now()): ActiveSale | null {
+  const ends = c.saleEndsAt == null ? 0 : typeof c.saleEndsAt === "number" ? c.saleEndsAt : c.saleEndsAt.getTime();
+  const sale = c.salePrice ?? 0;
+  if (!(c.priceFrom > 0) || !(sale > 0) || sale >= c.priceFrom || !(ends > now)) return null;
+  return { price: sale, old: c.priceFrom, pct: Math.max(1, Math.round((1 - sale / c.priceFrom) * 100)), endsAt: ends };
+}
+/** Xaridda olinadigan narx — FAQAT shu funksiya orqali (chegirma muddati o'tsa avtomatik asl narx) */
+export function effectiveCoursePrice(c: CourseSaleInput, now = Date.now()): number {
+  return activeSale(c, now)?.price ?? c.priceFrom;
+}

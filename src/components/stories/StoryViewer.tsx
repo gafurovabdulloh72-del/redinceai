@@ -73,6 +73,7 @@ export function StoryViewer({
   const [muted, setMuted] = useState(false);
   const [reply, setReply] = useState("");
   const [viewers, setViewers] = useState<Array<{ user: { name: string; avatarUrl: string | null }; at: number }> | null>(null);
+  const [vstats, setVstats] = useState<{ views: number; answers: number; likes: number; replies: number } | null>(null);
   const [share, setShare] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -325,8 +326,10 @@ export function StoryViewer({
   async function showViewers() {
     if (!story) return;
     setViewers([]);
-    const j = (await fetch(`/api/stories/${story.id}/viewers`).then((r) => r.json()).catch(() => null)) as { data?: { items: Array<{ user: { name: string; avatarUrl: string | null }; at: number }> } } | null;
+    setVstats(null);
+    const j = (await fetch(`/api/stories/${story.id}/viewers`).then((r) => r.json()).catch(() => null)) as { data?: { items: Array<{ user: { name: string; avatarUrl: string | null }; at: number }>; stats?: { views: number; answers: number; likes: number; replies: number } } } | null;
     setViewers(j?.data?.items ?? []);
+    setVstats(j?.data?.stats ?? null);
   }
 
   async function remove() {
@@ -523,6 +526,22 @@ export function StoryViewer({
                     <X size={18} />
                   </button>
                 </div>
+                {vstats && (
+                  // Qisqa statistika: ko'rishlar, ❤️, javoblar, stiker javoblari (❤️/javob — story faol bo'lgan oynada DM orqali kelganlar)
+                  <dl className="mb-4 grid grid-cols-4 gap-2 text-center">
+                    {[
+                      { v: vstats.views, l: "ko'rish" },
+                      { v: vstats.likes, l: "❤️" },
+                      { v: vstats.replies, l: "javob" },
+                      { v: vstats.answers, l: "stiker" },
+                    ].map((x) => (
+                      <div key={x.l} className="rounded-[12px] bg-surface-2 px-1 py-2">
+                        <dd className="text-[17px] font-semibold tabular-nums">{x.v}</dd>
+                        <dt className="text-[11px] text-fg-3">{x.l}</dt>
+                      </div>
+                    ))}
+                  </dl>
+                )}
                 {viewers.length === 0 ? (
                   <p className="py-6 text-center text-[13px] text-fg-3">Hali hech kim ko&apos;rmadi</p>
                 ) : (

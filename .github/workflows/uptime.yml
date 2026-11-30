@@ -1,0 +1,51 @@
+# Uptime (2026-11-30): har 30 daqiqada /api/health va bosh sahifa. 3 urinishdan keyin ham javob bo'lmasa —
+# adminga Telegram xabari (TELEGRAM_BOT_TOKEN + ADMIN_CHAT_ID secrets; bo'lmasa jim). Faqat GET, mutatsiya yo'q.
+name: Uptime
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "11,41 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    name: Sayt javob beryaptimi
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PROD_URL: ${{ secrets.PROD_URL || 'https://kasbegalari.vercel.app' }}
+    steps:
+      - name: Health va bosh sahifa
+        run: |
+          set -u
+          check() {
+            for i in 1 2 3; do
+              code=$(curl -s -o /dev/null -m 20 -w "%{http_code}" "$1" || echo 000)
+              [ "$code" = "200" ] && { echo "OK $1"; return 0; }
+              echo "urinish $i: $1 → $code"; sleep 20
+            done
+            echo "FAIL $1 → $code"; return 1
+          }
+          check "$PROD_URL/api/health"
+          check "$PROD_URL/"
+
+      - name: Kodni olish (ogohlantirish skripti uchun)
+        if: failure()
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Adminga Telegram
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
+        run: |
+          bash .github/scripts/tg-alert.sh "🔴 Sayt javob bermayapti: ${PROD_URL} (/api/health yoki bosh sahifa 3 urinishda ham 200 emas). ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

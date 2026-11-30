@@ -339,7 +339,7 @@ export function AdminSpecialistsTable({ pending, verified = [] }: { pending: Pen
     }
   };
 
-  /* ---------- Ommaviy amallar: tanlanganlarni ketma-ket (mavjud PATCH bilan) ---------- */
+  /* ---------- Ommaviy amallar: tasdiq — bulk-verify endpoint, rad etish — ketma-ket PATCH ---------- */
   const runBulk = async (action: "verify" | "reject", reason?: string) => {
     const ids = rows.filter((r) => selected.has(r.id)).map((r) => r.id);
     if (!ids.length || bulkBusy) return;
@@ -347,14 +347,25 @@ export function AdminSpecialistsTable({ pending, verified = [] }: { pending: Pen
     setError(null);
     let done = 0;
     const failed: string[] = [];
-    for (const id of ids) {
+    if (action === "verify") {
+      // Ommaviy tasdiq — bitta server so'rovi (har biri CAS + audit + egasiga xabar)
       try {
-        await call(`/api/admin/specialists/${id}`, { method: "PATCH", body: JSON.stringify(action === "verify" ? { isVerified: true } : { action: "reject", reason: reason?.trim() }) });
-        done += 1;
+        const r = await call<{ verified: string[]; skipped: string[]; missing: string[] }>("/api/admin/specialists/bulk-verify", { method: "POST", body: JSON.stringify({ ids }) });
+        done = r.verified.length;
+        const okSet = new Set([...r.verified, ...r.skipped]);
+        failed.push(...ids.filter((id) => !okSet.has(id)));
       } catch {
-        failed.push(id);
+        failed.push(...ids);
       }
-    }
+    } else
+      for (const id of ids) {
+        try {
+          await call(`/api/admin/specialists/${id}`, { method: "PATCH", body: JSON.stringify({ action: "reject", reason: reason?.trim() }) });
+          done += 1;
+        } catch {
+          failed.push(id);
+        }
+      }
     const okIds = new Set(ids.filter((id) => !failed.includes(id)));
     if (action === "verify") {
       const moved = rows.filter((r) => okIds.has(r.id));
@@ -843,7 +854,7 @@ export function AdminSpecialistsTable({ pending, verified = [] }: { pending: Pen
           ) : (
             <>
               <Button size="sm" onClick={() => runBulk("verify")} disabled={bulkBusy}>
-                {bulkBusy ? <Spinner className="h-3.5 w-3.5" /> : <BadgeCheck size={14} />} Tasdiqlash
+                {bulkBusy ? <Spinner className="h-3.5 w-3.5" /> : <BadgeCheck size={14} />} Tanlanganlarni tasdiqlash
               </Button>
               <Button size="sm" variant="outline" onClick={() => setBulkReject(true)} disabled={bulkBusy}>
                 <XCircle size={14} /> Rad etish…

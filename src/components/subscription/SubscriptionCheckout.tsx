@@ -4,10 +4,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AlertCircle, ArrowUpRight, Check, CheckCircle2, Copy, Hourglass, ShieldCheck, Sparkles } from "lucide-react";
 import { Button, Spinner } from "@/components/ui";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { PROVIDER_ICON } from "@/components/payments/PayButton";
 import { ReceiptUpload } from "@/components/payments/ReceiptUpload";
 import { PAYMENT_PROVIDERS, type PaymentProvider } from "@/lib/constants";
-import { TIER_LIMITS } from "@/lib/subscriptions/pro";
+import { DOWNGRADE_BLOCK_DAYS, TIER_LIMITS } from "@/lib/subscriptions/pro";
 import { invoiceNumber, type InvoiceView, type PlanView } from "@/lib/subscriptions/labels";
 import { cn, formatDate, formatPrice } from "@/lib/utils";
 
@@ -53,6 +54,7 @@ export function SubscriptionCheckout({
   pendingManual,
   autoConfirm = false,
   ctaLabel,
+  active = null,
 }: {
   plans: PlanView[];
   /** Max tarif rejalari (bo'sh bo'lsa — tarif tanlovi ko'rsatilmaydi) */
@@ -67,8 +69,11 @@ export function SubscriptionCheckout({
   /** Kartaga o'tkazma bank SMS'i orqali avtomatik tasdiqlanadi (noyob summa) */
   autoConfirm?: boolean;
   ctaLabel: string;
+  /** Hozir faol to'langan/sovg'a obuna (tarif + tugash vaqti, ms) — to'lovdan oldin ogohlantirish va aniq tasdiq */
+  active?: { tier: "pro" | "max"; until: number } | null;
 }) {
   const router = useRouter();
+  const confirm = useConfirm();
   const [tier, setTier] = useState<"pro" | "max">(maxPlans.length ? initialTier : "pro");
   const plans = tier === "max" && maxPlans.length ? maxPlans : proPlans;
   const best = bestMonths(plans);
@@ -112,10 +117,22 @@ export function SubscriptionCheckout({
   // Tanlov o'zgarsa — ochilgan o'tkazma rekvizitlari boshqa summaga tegishli, yopiladi
   const showManual = provider === "manual" && manualInvoice && manualInvoice.months === months && manualInvoice.tier === tier;
 
+  // Max uzoq muddat faol — Pro tanlansa server 422 qaytaradi; tugmani oldindan o'chiramiz
+  const downgradeBlocked = Boolean(active && active.tier === "max" && tier === "pro" && active.until - Date.now() > DOWNGRADE_BLOCK_DAYS * 86_400_000);
+  const activeName = active?.tier === "max" ? "Max" : "Pro";
+
   const checkout = async () => {
-    if (busy || !plan) return;
+    if (busy || !plan || downgradeBlocked) return;
     setError(null);
     setNotice(null);
+    if (active && active.until > Date.now()) {
+      const okToPay = await confirm({
+        title: `Sizda allaqachon faol ${activeName} obuna bor`,
+        text: `${formatDate(active.until)} gacha amal qiladi. To'lov muddatni uzaytiradi — yangi davr joriy muddat tugagach boshlanadi${until ? ` (${formatDate(until)} gacha)` : ""}. Davom etasizmi?`,
+        confirmLabel: "Ha, uzaytiraman",
+      });
+      if (!okToPay) return;
+    }
     setBusy(true);
     try {
       const res = await fetch("/api/subscription/checkout", {
@@ -219,6 +236,18 @@ export function SubscriptionCheckout({
           })}
         </div>
       )}
+      {active && active.until > Date.now() && (
+        <div role="note" className="flex items-start gap-3 rounded-[var(--r-md)] border border-warning/40 bg-warning-soft px-4 py-3 text-[13px] leading-relaxed">
+          <AlertCircle size={16} className="mt-0.5 shrink-0 text-warning-text" aria-hidden="true" />
+          <p className="text-fg-2">
+            <span className="font-semibold text-fg">
+              Sizda allaqachon faol {activeName} obuna bor — {formatDate(active.until)} gacha.
+            </span>{" "}
+            To&apos;lov muddatni uzaytiradi, qolgan kunlar yo&apos;qolmaydi.
+            {downgradeBlocked && <span className="mt-1 block font-medium text-warning-text">Max faol turganda Pro sotib olib bo&apos;lmaydi — Max muddati {DOWNGRADE_BLOCK_DAYS} kundan kam qolganda yangilang.</span>}
+          </p>
+        </div>
+      )}
       {/* Rejalar */}
       <div role="radiogroup" aria-label="Obuna muddati" className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         {plans.map((p) => {
@@ -318,7 +347,7 @@ export function SubscriptionCheckout({
               </p>
               <p className="font-display text-[24px] font-semibold leading-tight text-fg tabular-nums">{formatPrice(plan.price)}</p>
             </div>
-            <Button variant="accent" size="lg" onClick={checkout} disabled={busy || providers.length === 0} className="w-full sm:w-auto">
+            <Button variant="accent" size="lg" onClick={checkout} disabled={busy || providers.length === 0 || downgradeBlocked} className="w-full sm:w-auto">
               {busy ? <Spinner /> : provider === "manual" ? <CheckCircle2 size={18} /> : <ArrowUpRight size={18} />}
               {provider === "manual" ? "Rekvizitlarni olish" : ctaLabel}
             </Button>

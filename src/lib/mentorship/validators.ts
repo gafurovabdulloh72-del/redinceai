@@ -34,6 +34,9 @@ export const courseSchema = z.object({
     .max(200)
     .refine((u) => u === "" || TG_GROUP_URL_RE.test(u), { error: "Telegram havolasi: https://t.me/+… yoki https://t.me/guruh_nomi" })
     .optional(),
+  // Chegirma (berilmasa — tegilmaydi; null — o'chiriladi). sale < narx va muddat tekshiruvi serverda (`updateCourse`)
+  salePrice: z.coerce.number().int().min(1).max(MENTOR_LIMITS.priceMax).nullable().optional(),
+  saleEndsAt: z.coerce.number().int().min(0).nullable().optional(),
 });
 /** t.me taklif havolasi (`+kod`, `joinchat/kod`) yoki ommaviy guruh/kanal nomi */
 export const TG_GROUP_URL_RE = /^https:\/\/t\.me\/(?:\+[\w-]{8,64}|joinchat\/[\w-]{8,64}|[A-Za-z][A-Za-z0-9_]{4,31})$/;

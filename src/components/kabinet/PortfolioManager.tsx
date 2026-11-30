@@ -9,7 +9,7 @@ import { cn, hashHue, youtubeId } from "@/lib/utils";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import { tr, type Locale, type Tr } from "@/lib/i18n";
 import { FORMA, PORTF as P } from "@/lib/i18n/dict/kabinet-forms";
-import { uploadAttachment } from "@/components/chat/attachments";
+import { captureVideoPosterFromUrl, uploadAttachment } from "@/components/chat/attachments";
 
 /* ------------------------------------------------------------------ */
 /* Turlar                                                              */
@@ -49,6 +49,37 @@ function thumbFor(item: { type: PortfolioType; url: string; thumbnailUrl: string
     if (id) return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
   }
   return null;
+}
+
+/* ---------- Eski video ishlarga muqova (2026-11-30) ----------
+ * Muqovasiz eski video ishlar uchun egasi Kabinet → Portfolio'ni ochganda birinchi kadr klientda olinadi
+ * (video → canvas → JPEG), yuklanadi va PATCH bilan thumbnailUrl yoziladi. Bir tashrifda ≤3 ta, jim;
+ * ochilmagan videolar localStorage'da eslab qolinadi (har tashrifda o'shalarga qayta urinilmaydi). */
+const AUTO_THUMB_MAX = 3;
+const AUTO_THUMB_FAILED_KEY = "pf-thumb-failed";
+/** O'z saqlashimizdagi fayl video: /uploads, R2 (r2.dev yoki o'z domen — kengaytma bilan), Vercel Blob */
+const OWN_VIDEO_RE = /^\/uploads\/[\w.-]+\.(?:mp4|webm|mov|m4v)$|^https:\/\/[^/\s]+\/[^\s?#]+\.(?:mp4|webm|mov|m4v)(?:$|[?#])/i;
+
+function needsAutoThumb(item: { type: PortfolioType; url: string; thumbnailUrl: string | null }): boolean {
+  return item.type === "video" && !item.thumbnailUrl && !youtubeId(item.url) && OWN_VIDEO_RE.test(item.url);
+}
+
+function readFailedThumbs(): string[] {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(AUTO_THUMB_FAILED_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(-200) : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberFailedThumb(id: string) {
+  try {
+    const list = readFailedThumbs();
+    if (!list.includes(id)) window.localStorage.setItem(AUTO_THUMB_FAILED_KEY, JSON.stringify([...list, id].slice(-200)));
+  } catch {
+    /* saqlab bo'lmasa — keyingi safar yana urinadi */
+  }
 }
 
 function hostOf(til: Locale, url: string) {
@@ -135,6 +166,39 @@ export function PortfolioManager({ items, max = 30, publicHref }: { items: Portf
     if (it && !removed.includes(id)) visible.push(it);
   }
   const full = visible.length >= max;
+
+  /* Muqovasiz eski video ishlar — birinchi kadrdan muqova (≤3 ta, jim) */
+  const autoThumbDone = useRef(false);
+  useEffect(() => {
+    if (autoThumbDone.current) return;
+    autoThumbDone.current = true;
+    const failed = readFailedThumbs();
+    const todo = items.filter((i) => needsAutoThumb(i) && !failed.includes(i.id)).slice(0, AUTO_THUMB_MAX);
+    if (!todo.length) return;
+    // Bekor qilinmaydi: StrictMode'da effekt ikki marta ishlaydi, ref esa ikkinchisini to'xtatadi
+    void (async () => {
+      for (const it of todo) {
+        try {
+          const file = await captureVideoPosterFromUrl(it.url);
+          if (!file) throw new Error("kadr olinmadi");
+          const att = await uploadAttachment(file);
+          const res = await fetch(`/api/portfolio/${it.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: it.title, thumbnailUrl: att.url }),
+          });
+          const json = (await res.json()) as ApiResponse<{ thumbnailUrl: string | null }>;
+          if (!json.ok) throw new Error(json.error);
+          const thumb = json.data.thumbnailUrl;
+          setEdited((prev) => ({ ...prev, [it.id]: { ...(prev[it.id] ?? { title: it.title, url: it.url, description: it.description, thumbnailUrl: it.thumbnailUrl, tags: it.tags, beforeUrl: it.beforeUrl }), thumbnailUrl: thumb } }));
+        } catch {
+          rememberFailedThumb(it.id);
+        }
+      }
+    })();
+    // Faqat birinchi ochilishda (bir tashrif — bir urinish)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!success) return;

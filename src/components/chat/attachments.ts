@@ -538,13 +538,32 @@ export async function captureVideoPoster(file: File): Promise<File | null> {
   if (typeof document === "undefined") return null;
   const url = URL.createObjectURL(file);
   try {
+    return await posterFromSrc(url, false);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/**
+ * Allaqachon yuklangan video (URL) dan muqova kadri — eski muqovasiz portfolio ishlari uchun.
+ * Boshqa domen (R2) CORS bermasa kanvas «ifloslanadi» yoki video ochilmaydi — null (jim).
+ */
+export async function captureVideoPosterFromUrl(src: string, timeoutMs = 12000): Promise<File | null> {
+  if (typeof document === "undefined") return null;
+  const cross = /^https?:\/\//i.test(src) && !src.startsWith(window.location.origin);
+  return posterFromSrc(src, cross, timeoutMs);
+}
+
+async function posterFromSrc(url: string, cross: boolean, timeoutMs = 6000): Promise<File | null> {
+  try {
     const v = document.createElement("video");
+    if (cross) v.crossOrigin = "anonymous";
     v.muted = true;
     v.playsInline = true;
     v.preload = "auto";
     v.src = url;
     await new Promise<void>((resolve, reject) => {
-      const t = window.setTimeout(() => reject(new Error("timeout")), 6000);
+      const t = window.setTimeout(() => reject(new Error("timeout")), timeoutMs);
       v.onloadedmetadata = () => {
         try {
           v.currentTime = Math.min(0.5, Math.max(0, (v.duration || 1) * 0.1));
@@ -570,10 +589,10 @@ export async function captureVideoPoster(file: File): Promise<File | null> {
     c.height = Math.round(h * scale);
     c.getContext("2d")?.drawImage(v, 0, 0, c.width, c.height);
     const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.82));
+    v.removeAttribute("src");
+    v.load();
     return blob ? new File([blob], "muqova.jpg", { type: "image/jpeg" }) : null;
   } catch {
     return null;
-  } finally {
-    URL.revokeObjectURL(url);
   }
 }

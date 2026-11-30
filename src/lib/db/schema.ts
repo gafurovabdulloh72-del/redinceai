@@ -318,6 +318,10 @@ export const specialists = sqliteTable(
     subscriptionTier: text("subscription_tier", { enum: ["pro", "max"] }).notNull().default("pro"),
     /** Ishga tushirish sovg'asi (1 yil Max) berilgan vaqt — bir kishiga bir marta (lib/subscriptions/launch-gift.ts) */
     giftGrantedAt: integer("gift_granted_at", { mode: "timestamp_ms" }),
+    /** DM javob tezligi (2026-11-30): so'nggi 30 kunda mijozning birinchi xabaridan mutaxassis javobigacha MEDIANA (daqiqa); kunlik cron yangilaydi, null — ma'lumot yetarli emas (<3 suhbat) */
+    dmResponseMinutes: integer("dm_response_minutes"),
+    /** Medianani hisoblashda qatnashgan suhbatlar soni */
+    dmResponseSamples: integer("dm_response_samples").notNull().default(0),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
@@ -491,6 +495,8 @@ export const reviews = sqliteTable(
      */
     suspect: integer("suspect", { mode: "boolean" }).notNull().default(false),
     hiddenByReports: integer("hidden_by_reports", { mode: "boolean" }).notNull().default(false),
+    /** Sharh huquqi qayerdan: null/«order» — yakunlangan buyurtma, «contact» — to'langan kontakt (contact_unlocks) */
+    via: text("via"),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
@@ -698,6 +704,10 @@ export const notifications = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
+    /** Yig'ma bildirishnoma kaliti (admin: «Yangi mutaxassislar: 5 ta») — bir xil kalitli o'qilmagan qator yangilanadi */
+    groupKey: text("group_key"),
+    /** Yig'ma qatordagi hodisalar soni */
+    groupCount: integer("group_count").notNull().default(1),
   },
   (t) => [index("notifications_user_idx").on(t.userId, t.readAt)],
 );
@@ -2260,6 +2270,8 @@ export const profileViews = sqliteTable(
     viewerKey: text("viewer_key").notNull(),
     /** YYYY-MM-DD (Toshkent) */
     day: text("day").notNull(),
+    /** Qayerdan keldi (dag'al, shaxsiy ma'lumotsiz): telegram | instagram | google | direct | internal | other */
+    source: text("source"),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
@@ -2354,6 +2366,10 @@ export const courses = sqliteTable(
     level: text("level", { enum: ["boshlangich", "orta", "pro"] }).notNull().default("boshlangich"),
     /** Narx so'mda; 0 = bepul */
     priceFrom: integer("price_from").notNull().default(0),
+    /** Chegirma narxi (so'm, < priceFrom); null — chegirma yo'q. FAQAT `saleEndsAt` kelguncha amal qiladi (server `effectiveCoursePrice`) */
+    salePrice: integer("sale_price"),
+    /** Chegirma tugash vaqti; o'tib ketgan bo'lsa chegirma avtomatik o'chgan hisoblanadi */
+    saleEndsAt: integer("sale_ends_at", { mode: "timestamp_ms" }),
     /** «Nimalarni o'rganasiz» — ✓ ro'yxat (Udemy uslubi), ≤10 */
     outcomes: text("outcomes", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
     /** «Talablar» — boshlashdan oldin nima kerak, ≤8 */
@@ -2750,6 +2766,8 @@ export const lessonComments = sqliteTable(
     parentId: text("parent_id"),
     body: text("body").notNull(),
     isHelpful: integer("is_helpful", { mode: "boolean" }).notNull().default(false),
+    /** 48 soat javobsiz qolgan savol uchun ustozga yuborilgan BIR MARTALIK eslatma vaqti (cron CAS) */
+    mentorRemindedAt: integer("mentor_reminded_at", { mode: "timestamp_ms" }),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
@@ -3245,6 +3263,8 @@ export const contactUnlocks = sqliteTable(
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
     paidAt: integer("paid_at", { mode: "timestamp_ms" }),
+    /** «Fikr qoldiring» eslatmasi yuborilgan vaqt (kunlik cron, to'lovdan 3 kun keyin, bir marta — CAS) */
+    reviewAskedAt: integer("review_asked_at", { mode: "timestamp_ms" }),
   },
   (t) => [uniqueIndex("contact_unlocks_pair_uq").on(t.clientId, t.specialistId), index("contact_unlocks_sp_idx").on(t.specialistId), index("contact_unlocks_client_idx").on(t.clientId, t.createdAt)],
 );
@@ -3419,6 +3439,44 @@ export const articles = sqliteTable(
 );
 export type Article = typeof articles.$inferSelect;
 
+/** Maqola yurakchalari (2026-11-30): maqola+foydalanuvchi noyob — qayta bosish bekor qiladi */
+export const articleLikes = sqliteTable(
+  "article_likes",
+  {
+    id: text("id").primaryKey(),
+    articleId: text("article_id")
+      .notNull()
+      .references(() => articles.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (t) => [uniqueIndex("article_likes_pair_uq").on(t.articleId, t.userId), index("article_likes_user_idx").on(t.userId)],
+);
+
+/** Maqola izohlari (2026-11-30): faqat e'lon qilingan maqolaga; `hidden` — admin yashirgan */
+export const articleComments = sqliteTable(
+  "article_comments",
+  {
+    id: text("id").primaryKey(),
+    articleId: text("article_id")
+      .notNull()
+      .references(() => articles.id, { onDelete: "cascade" }),
+    authorId: text("author_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    hidden: integer("hidden", { mode: "boolean" }).notNull().default(false),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (t) => [index("article_comments_article_idx").on(t.articleId, t.createdAt), index("article_comments_author_idx").on(t.authorId)],
+);
+
 /**
  * AVTOMATIK RU TARJIMA KESHI (2026-11-04): UI'dagi o'zbekcha matn → ruscha. `source`: dict (statik lug'at),
  * ai (Gemini), admin (qo'lda). `ru` null — tarjima hali topilmagan (sync skripti/ AI to'ldiradi).
@@ -3478,10 +3536,17 @@ export const feedbacks = sqliteTable(
     text: text("text").notNull(),
     screenshotUrl: text("screenshot_url"),
     userAgent: text("user_agent").notNull().default(""),
-    status: text("status", { enum: ["open", "done"] }).notNull().default("open"),
+    /** open — yangi · answered — javob berildi (foydalanuvchiga yuborildi) · done — yopildi */
+    status: text("status", { enum: ["open", "answered", "done"] }).notNull().default("open"),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
+    /** Admin (yoki AI avtopilot) javobi — bitta, CAS bilan (takroriy javob yozilmaydi) */
+    reply: text("reply"),
+    repliedAt: integer("replied_at", { mode: "timestamp_ms" }),
+    repliedBy: text("replied_by"),
+    /** admin | ai */
+    replyVia: text("reply_via"),
   },
   (t) => [index("feedback_status_idx").on(t.status, t.createdAt), index("feedback_user_idx").on(t.userId)],
 );

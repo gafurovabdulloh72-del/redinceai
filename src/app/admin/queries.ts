@@ -40,6 +40,7 @@ const ADMIN_TOOL_LABELS: Record<string, string> = {
   admin_ip_block: "Admin: IP bloklandi",
   admin_ip_unblock: "Admin: IP blokdan chiqarildi",
   admin_feedback_done: "Admin: fikr bajarildi deb belgilandi",
+  admin_feedback_replied: "Admin: fikrga javob berildi",
   admin_feedback_reopened: "Admin: fikr qayta ochildi",
   // Kodda ishlatiladigan, lekin nomi yozilmagan harakatlar — chiplar va CSV'da xom kod chiqmasin
   admin_challenge_create: "Admin: konkurs yaratildi",

@@ -166,7 +166,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             `TgAppBridge` ulanganda ularni o'qiydi. Oddiy brauzerda hech narsa qilmaydi. */}
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: TG_RECEIVER_STUB }} />
       </head>
-      <body className="min-h-dvh">
+      {/* suppressHydrationWarning: brauzer kengaytmalari (Grammarly, ColorZilla, parol menejerlari) <body>ga o'z atributlarini
+          (data-gr-ext-installed, cz-shortcut-listen …) React yuklanishidan OLDIN qo'shadi — «attributes didn't match» ogohlantirishi
+          bizning koddan emas. Faqat body'ning O'Z atributlari solishtirilmaydi, ichidagi daraxt odatdagidek tekshiriladi. */}
+      <body className="min-h-dvh" suppressHydrationWarning>
         {/* O'tish havolasi (a11y): klaviatura foydalanuvchisi navbarni chetlab asosiy kontentga o'tadi (main tabIndex=-1 — Safari/Firefox'da ham fokus o'tadi) */}
         <a
           href="#asosiy"

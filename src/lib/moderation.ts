@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { postComments, posts, reports, reviews, specialists, users } from "@/lib/db/schema";
-import { notify, notifyAdmins } from "@/lib/notifications";
+import { ADMIN_GROUPS, notify, notifyAdmins } from "@/lib/notifications";
 
 /**
  * MODERATSIYA — shikoyatlar bo'yicha avtomatik yashirish (2026-11-04).
@@ -108,7 +108,7 @@ export async function maybeAutoHide(targetType: AutoHideTarget, targetId: string
       : await db.update(postComments).set({ hiddenByReports: true }).where(and(eq(postComments.id, targetId), eq(postComments.hiddenByReports, false)));
   if (res.rowsAffected === 0) return false;
   await notify(meta.authorId, "account", `${LABEL[targetType]} vaqtincha yashirildi`, `${LABEL[targetType]} bir nechta shikoyat sababli vaqtincha yashirildi — admin ko'rib chiqadi. Qoidabuzarlik bo'lmasa, qaytariladi.`, meta.href).catch(() => undefined);
-  await notifyAdmins("report", `${ADMIN_LABEL[targetType]} avtomatik yashirildi (${n} ta shikoyat)`, "Navbatda ko'rib chiqing: shikoyatni yopsangiz — qaytadi, o'chirsangiz — yo'qoladi.", "/admin#shikoyatlar", { skipMail: true }).catch(() => undefined);
+  await notifyAdmins("report", `${ADMIN_LABEL[targetType]} avtomatik yashirildi (${n} ta shikoyat)`, `${ADMIN_LABEL[targetType]} (${n} ta shikoyat). Navbatda ko'rib chiqing: shikoyatni yopsangiz — qaytadi, o'chirsangiz — yo'qoladi.`, "/admin#shikoyatlar", { skipMail: true, group: ADMIN_GROUPS.autoHidden }).catch(() => undefined);
   return true;
 }
 

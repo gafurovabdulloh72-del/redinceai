@@ -1,8 +1,8 @@
 import "server-only";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { privateFileUrl } from "@/lib/media/private-url";
-import { contactUnlocks, specialists, subscriptionInvoices, users, type SubscriptionInvoice } from "@/lib/db/schema";
+import { contactUnlocks, reviews, specialists, subscriptionInvoices, users, type SubscriptionInvoice } from "@/lib/db/schema";
 import { ApiError } from "@/lib/api";
 import { getSettings, type PlatformSettings } from "@/lib/payments/settings";
 import { isProviderConfigured } from "@/lib/payments/config";
@@ -127,6 +127,44 @@ export async function afterContactPaid(buyerId: string, specialistId: string, am
 export async function afterContactPaidInvoice(inv: SubscriptionInvoice): Promise<void> {
   const m = contactMeta(inv);
   if (inv.userId) await afterContactPaid(inv.userId, m.specialistId, inv.amount, inv.id);
+}
+
+/* ------------------------------------------------------------------ */
+/* «Fikr qoldiring» eslatmasi (kunlik cron)                            */
+/* ------------------------------------------------------------------ */
+export const CONTACT_REVIEW_DELAY_MS = 3 * 24 * 60 * 60 * 1000;
+const CONTACT_REVIEW_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Kontakt to'langanidan 3 kun o'tgach xaridorga BIR MARTA: «<ijodkor> bilan ishladingizmi? Fikr qoldiring».
+ * `reviewAskedAt` CAS bilan band qilinadi (ikki marta ketmaydi); sharh allaqachon bo'lsa — jim belgilanadi.
+ * 30 kundan eski ochilishlar (funksiya ishga tushgunga qadar) o'tkazib yuboriladi.
+ */
+export async function askContactReviews(now = Date.now()): Promise<{ asked: number }> {
+  const rows = await db
+    .select({ id: contactUnlocks.id, clientId: contactUnlocks.clientId, specialistId: contactUnlocks.specialistId })
+    .from(contactUnlocks)
+    .where(
+      and(
+        eq(contactUnlocks.status, "paid"),
+        isNull(contactUnlocks.reviewAskedAt),
+        lt(contactUnlocks.createdAt, new Date(now - CONTACT_REVIEW_DELAY_MS)),
+        gt(contactUnlocks.createdAt, new Date(now - CONTACT_REVIEW_MAX_AGE_MS)),
+      ),
+    )
+    .limit(200);
+  let asked = 0;
+  for (const r of rows) {
+    const claim = await db.update(contactUnlocks).set({ reviewAskedAt: new Date(now) }).where(and(eq(contactUnlocks.id, r.id), isNull(contactUnlocks.reviewAskedAt)));
+    if ((claim.rowsAffected ?? 0) === 0) continue;
+    const done = await db.query.reviews.findFirst({ where: and(eq(reviews.specialistId, r.specialistId), eq(reviews.authorId, r.clientId)), columns: { id: true } });
+    if (done) continue;
+    const sp = await db.query.specialists.findFirst({ where: eq(specialists.id, r.specialistId), columns: { slug: true }, with: { user: { columns: { name: true, isBanned: true } } } });
+    if (!sp || sp.user.isBanned) continue;
+    await notify(r.clientId, "review_new", `${sp.user.name} bilan ishladingizmi? Fikr qoldiring`, "Bir necha so'zli sharh boshqa mijozlarga to'g'ri ijodkorni tanlashga yordam beradi.", `/mutaxassislar/${sp.slug}#sharhlar`).catch(() => undefined);
+    asked++;
+  }
+  return { asked };
 }
 
 /* ------------------------------------------------------------------ */

@@ -45,7 +45,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
           Mutaxassislarni <span className="accent-serif text-accent">taqqoslash</span>
         </>
       }
-      description="Narx, paketlar, reyting, tajriba va javob tezligi — bir jadvalda. Ro'yxatdan 3 tagacha mutaxassis tanlang."
+      description={PROFILE_HIRING ? "Narx, paketlar, reyting, tajriba va javob tezligi — bir jadvalda. Ro'yxatdan 3 tagacha mutaxassis tanlang." : "Portfolio, reyting, tajriba, hudud va javob tezligi — bir jadvalda. Ro'yxatdan 3 tagacha mutaxassis tanlang."}
     />
   );
 
@@ -129,7 +129,8 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         </>
       ),
     },
-    { label: "Bajarilgan buyurtmalar", cell: (s) => <span className="font-display text-[15px] font-semibold tabular-nums text-fg">{s.completed}</span> },
+    { label: "Portfolio", cell: (s) => <span className="font-display text-[15px] font-semibold tabular-nums text-fg">{s.portfolioCount > 0 ? `${s.portfolioCount} ta ish` : "—"}</span> },
+    { hidden: !PROFILE_HIRING, label: "Bajarilgan buyurtmalar", cell: (s) => <span className="font-display text-[15px] font-semibold tabular-nums text-fg">{s.completed}</span> },
     { label: "Tajriba", cell: (s) => <span className="text-[13.5px] text-fg">{EXPERIENCE_LEVELS.find((e) => e.value === s.experience)?.label ?? s.experience}</span> },
     {
       label: "Hudud",
@@ -258,12 +259,20 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
               </th>
               {items.map((s) => (
                 <td key={s.id} className="p-3 sm:p-4">
-                  <ButtonLink href={`/buyurtma/${s.id}`} variant="accent" size="md" className="w-full">
-                    Buyurtma berish <ArrowRight size={15} />
-                  </ButtonLink>
-                  <Link href={`/mutaxassislar/${s.slug}`} className="mt-1 flex min-h-10 items-center justify-center text-[13px] font-semibold text-fg-2 hover:text-fg">
-                    Profilni ko'rish
-                  </Link>
+                  {PROFILE_HIRING ? (
+                    <ButtonLink href={`/buyurtma/${s.id}`} variant="accent" size="md" className="w-full">
+                      Buyurtma berish <ArrowRight size={15} />
+                    </ButtonLink>
+                  ) : (
+                    <ButtonLink href={`/mutaxassislar/${s.slug}`} variant="accent" size="md" className="w-full">
+                      Ishlarini ko'rish <ArrowRight size={15} />
+                    </ButtonLink>
+                  )}
+                  {PROFILE_HIRING && (
+                    <Link href={`/mutaxassislar/${s.slug}`} className="mt-1 flex min-h-10 items-center justify-center text-[13px] font-semibold text-fg-2 hover:text-fg">
+                      Profilni ko'rish
+                    </Link>
+                  )}
                 </td>
               ))}
             </tr>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Award, Star } from "lucide-react";
+import { Award, Star, Zap } from "lucide-react";
 import { Avatar, VerifiedBadge } from "@/components/ui";
 import { CoverPattern } from "@/components/ui/CoverPattern";
 import { SafeImage } from "./SafeImage";
@@ -11,7 +11,8 @@ import { tr, type Locale } from "@/lib/i18n";
 import { getLocale } from "@/lib/i18n/server";
 import { KARTA, priceFromLabel, priceRangeLabel, type UsdPrice } from "@/lib/i18n/dict/catalog";
 import { formatPrice, isRecent } from "@/lib/utils";
-import type { SpecialistListItem } from "@/lib/queries";
+import { responseTimeLabel, type SpecialistListItem } from "@/lib/queries";
+import { effectiveResponseHours } from "@/lib/response-time-shared";
 import { contactPriceFor } from "@/lib/contacts/unlock";
 import { getSettings } from "@/lib/payments/settings";
 import { Lock } from "lucide-react";
@@ -48,6 +49,8 @@ export async function SpecialistCard({
   const region = REGION_BY_SLUG[sp.regionSlug];
   const place = region && region.slug !== "toshkent-shahri" && sp.city !== region.short ? `${sp.city} · ${region.short}` : sp.city;
   const isNew = isRecent(sp.createdAt, 7);
+  // «Odatda N soatda javob beradi» (DM medianasi, ≥3 suhbat — kunlik cron); ma'lumot yetarli bo'lmasa chiqmaydi
+  const reply = responseTimeLabel(effectiveResponseHours(sp), til, true);
 
   return (
     /* Telefonda (max-sm) — ro'yxat qatori: avatar + ism/kasb/narx, muqovasiz va ramkasiz (`m-plain`).
@@ -104,6 +107,11 @@ export async function SpecialistCard({
               <p className="mt-1 inline-flex max-w-full items-center gap-1 truncate rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-semibold text-fg-2 max-sm:hidden">
                 <Lock size={10} aria-hidden="true" /> {contactLine}
               </p>
+              {reply && (
+                <p className="mt-1 flex items-center gap-1 truncate text-[11.5px] font-medium text-fg-3 max-sm:hidden" title={til === "ru" ? "Медиана первого ответа в чате за 30 дней" : "So'nggi 30 kunda chatdagi birinchi javob medianasi"}>
+                  <Zap size={11} className="shrink-0 text-accent" aria-hidden="true" /> {til === "ru" ? `Отвечает ${reply}` : `Javob: ${reply}`}
+                </p>
+              )}
             </div>
           </div>
 

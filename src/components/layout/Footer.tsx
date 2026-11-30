@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Instagram, Send } from "lucide-react";
+import { Instagram, Send, ShieldCheck } from "lucide-react";
 import { SITE } from "@/lib/constants";
 import { getLocale } from "@/lib/i18n/server";
 import { tr, type Tr } from "@/lib/i18n";
@@ -14,6 +14,8 @@ const LINKS: Array<{ href: string; label: Tr }> = [
   { href: "/jamoalar", label: SHELL.footer.groups },
   { href: "/vakansiyalar", label: SHELL.footer.vacancies },
   { href: "/narxlar", label: SHELL.footer.prices },
+  { href: "/narx-kalkulyator", label: { uz: "Narx kalkulyatori", ru: "Калькулятор цен" } },
+  { href: "/topish", label: { uz: "Mutaxassis topish", ru: "Подбор исполнителя" } },
   { href: "/blog", label: SHELL.footer.blog },
   { href: "/yordam", label: SHELL.footer.help },
   { href: "/haqida", label: SHELL.footer.about },
@@ -23,6 +25,12 @@ const LEGAL: Array<{ href: string; label: Tr }> = [
   { href: "/maxfiylik", label: SHELL.footer.privacy },
   { href: "/xavfsizlik", label: SHELL.footer.security },
 ];
+/**
+ * To'lov usullari — oddiy matnli «so'z belgilari» (rasmiy logotip fayllari ishlatilmaydi). Kartalar Payme/Click
+ * orqali qabul qilinadi; tokenlar bilan chiziladi (qorong'u temada ham o'qiladi).
+ */
+const PAYMENT_MARKS = ["Payme", "Click", "Uzcard", "Humo", "Visa", "Mastercard"] as const;
+
 const SOCIAL = [
   { href: SITE.telegram, label: "Telegram", icon: Send },
   { href: SITE.instagram, label: "Instagram", icon: Instagram },
@@ -55,7 +63,22 @@ export async function Footer() {
       {/* SEO: yo'nalish sahifalariga ichki havolalar — ular aks holda «yetim» qolardi (faqat sitemap'da) */}
       <FooterLandings til={til} />
 
-      <div className="mt-4 flex flex-col gap-1 text-[12px] text-fg-3 sm:flex-row sm:items-center sm:justify-between">
+      {/* Ishonch qatori: to'lov usullari + xavfsiz to'lov va qaytarish shartlari (oferta «Bekor qilish, qaytarish» bo'limi) */}
+      <div className="mt-5 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <ul data-no-auto className="flex flex-wrap items-center gap-1.5" aria-label={til === "ru" ? "Способы оплаты" : "To'lov usullari"}>
+          {PAYMENT_MARKS.map((m) => (
+            <li key={m} className="inline-flex h-7 items-center rounded-[8px] border border-line px-2.5 text-[11.5px] font-bold tracking-tight text-fg-2">
+              {m}
+            </li>
+          ))}
+        </ul>
+        <Link href="/oferta#qaytarish" className={`${small} gap-1.5 text-[12.5px] font-medium text-fg-2`}>
+          <ShieldCheck size={15} className="shrink-0 text-success-text" aria-hidden />
+          {til === "ru" ? "Безопасная оплата · Гарантия возврата (условия)" : "Xavfsiz to'lov · Pulni qaytarish kafolati (shartlar)"}
+        </Link>
+      </div>
+
+      <div className="mt-2 flex flex-col gap-1 text-[12px] text-fg-3 sm:flex-row sm:items-center sm:justify-between">
         <span className="flex flex-wrap items-center gap-x-4">
           <span className="inline-flex min-h-9 items-center">
             © {new Date().getFullYear()} {SITE.name}. {tr(til, SHELL.footer.rights)}

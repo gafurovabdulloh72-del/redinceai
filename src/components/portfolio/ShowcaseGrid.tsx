@@ -6,6 +6,7 @@ import { EmbedFrame } from "@/components/ui/EmbedFrame";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
 import { useScrollLock } from "@/components/motion/useScrollLock";
+import { BeforeAfter } from "@/components/specialists/PortfolioGallery";
 
 export interface ShowcaseItem {
   id: string;
@@ -13,6 +14,8 @@ export interface ShowcaseItem {
   type: "image" | "video" | "link";
   url: string;
   thumbnailUrl: string | null;
+  /** Oldin/keyin juftligi (faqat rasm): "oldin" rasmi */
+  beforeUrl?: string | null;
 }
 
 function youtubeId(url: string): string | null {
@@ -131,6 +134,10 @@ function Viewer({ items, index, onClose, onMove }: { items: ShowcaseItem[]; inde
           <EmbedFrame embed={embed} title={it.title} className={embed.vertical ? "rounded-[12px]" : "w-[min(92vw,1100px)] rounded-[12px]"} />
         ) : it.type === "video" && isFile(it.url) ? (
           <video src={it.url} poster={it.thumbnailUrl ?? undefined} controls autoPlay playsInline className="max-h-[82vh] max-w-[92vw] rounded-[12px] bg-black" />
+        ) : it.type === "image" && it.beforeUrl ? (
+          <div className="w-[min(92vw,1100px)]">
+            <BeforeAfter before={it.beforeUrl} after={it.url} title={it.title} />
+          </div>
         ) : it.type === "image" ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={it.url} alt={it.title} className="max-h-[82vh] max-w-[92vw] rounded-[12px] object-contain" />

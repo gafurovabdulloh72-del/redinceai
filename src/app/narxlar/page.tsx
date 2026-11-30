@@ -107,6 +107,9 @@ export default async function PricingPage() {
               </li>
             ))}
           </ul>
+          <Link href="/narx-kalkulyator" className="mt-2.5 inline-flex items-center gap-1 text-[13px] font-semibold text-accent-text hover:opacity-80">
+            {til === "ru" ? "Сколько стоит услуга? Калькулятор цен" : "Xizmat qancha turadi? Narx kalkulyatori"} <ArrowRight size={13} />
+          </Link>
         </div>
         <ButtonLink href="/mutaxassislar" variant="outline" size="md" className="shrink-0">
           {tr(til, NARX.findSpecialist)} <ArrowRight size={15} />

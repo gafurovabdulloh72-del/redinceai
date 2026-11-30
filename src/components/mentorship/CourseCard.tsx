@@ -4,7 +4,9 @@ import { SafeImage } from "@/components/specialists/SafeImage";
 import { Avatar } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/lib/i18n";
-import { badgeLabelTr, categoryLabelTr, formatDurationTr, formatSomTr, lessonsTr, levelLabelTr } from "@/lib/i18n/dict/mentorship";
+import type { ActiveSale } from "@/lib/mentorship/format";
+import { PriceInline, SaleBadge } from "./SalePrice";
+import { badgeLabelTr, categoryLabelTr, formatDurationTr, lessonsTr, levelLabelTr } from "@/lib/i18n/dict/mentorship";
 
 export interface CourseCardItem {
   id: string;
@@ -15,6 +17,8 @@ export interface CourseCardItem {
   category: string;
   level: string;
   priceFrom: number;
+  /** Amaldagi chegirma (server `activeSale`) — ixtiyoriy */
+  sale?: ActiveSale | null;
   lessonsCount: number;
   studentsCount: number;
   rating: number;
@@ -63,7 +67,8 @@ export function CourseCard({ c, til = "uz" }: { c: CourseCardItem; til?: Locale 
           </span>
         )}
         <span className="absolute left-2 top-2 rounded-md bg-ink/80 px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-white max-sm:hidden">{levelLabelTr(til, c.level)}</span>
-        {badge && <span className={cn("absolute right-2 top-2 rounded-md px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide max-sm:hidden", BADGE_CLS[badge.tone])}>{badgeLabelTr(til, badge.label)}</span>}
+        {c.sale ? <SaleBadge sale={c.sale} til={til} className="absolute right-2 top-2 max-sm:hidden" /> : badge && <span className={cn("absolute right-2 top-2 rounded-md px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide max-sm:hidden", BADGE_CLS[badge.tone])}>{badgeLabelTr(til, badge.label)}</span>}
+        {c.sale && <SaleBadge sale={c.sale} til={til} short className="absolute bottom-1 left-1 px-1 py-px text-[9.5px] sm:hidden" />}
       </div>
       <div className="flex min-w-0 flex-1 flex-col p-3.5 max-sm:p-0">
         <span className="text-[11px] font-semibold uppercase tracking-wide text-fg-4">{categoryLabelTr(til, c.category)}</span>
@@ -93,7 +98,7 @@ export function CourseCard({ c, til = "uz" }: { c: CourseCardItem; til?: Locale 
               </span>
             )}
           </span>
-          <span className={cn("shrink-0 font-bold", c.priceFrom ? "text-fg" : "text-success-text")}>{formatSomTr(til, c.priceFrom)}</span>
+          <PriceInline price={c.priceFrom} sale={c.sale} til={til} />
         </div>
       </div>
     </Link>
@@ -118,7 +123,7 @@ export function CourseMiniCard({ c, til = "uz" }: { c: CourseCardItem; til?: Loc
           </div>
         )}
         {c.priceFrom === 0 && <span className="absolute left-2 top-2 rounded-md bg-success px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-white">{til === "ru" ? "Бесплатно" : "Bepul"}</span>}
-        {badge && <span className={cn("absolute right-2 top-2 rounded-md px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide", BADGE_CLS[badge.tone])}>{badgeLabelTr(til, badge.label)}</span>}
+        {c.sale ? <SaleBadge sale={c.sale} til={til} className="absolute right-2 top-2" /> : badge && <span className={cn("absolute right-2 top-2 rounded-md px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide", BADGE_CLS[badge.tone])}>{badgeLabelTr(til, badge.label)}</span>}
       </div>
       <div className="flex min-w-0 flex-1 flex-col p-3">
         <h3 className="line-clamp-2 min-h-[2.5em] text-[13.5px] font-bold leading-snug text-fg">{c.title}</h3>
@@ -132,7 +137,7 @@ export function CourseMiniCard({ c, til = "uz" }: { c: CourseCardItem; til?: Loc
             )}
             <span>{c.totalMin ? formatDurationTr(til, c.totalMin) : lessonsTr(til, c.lessonsCount)}</span>
           </span>
-          <span className={cn("font-bold", c.priceFrom ? "text-fg" : "text-success-text")}>{formatSomTr(til, c.priceFrom)}</span>
+          <PriceInline price={c.priceFrom} sale={c.sale} til={til} />
         </div>
       </div>
     </Link>

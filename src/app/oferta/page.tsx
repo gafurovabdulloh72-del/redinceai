@@ -3,7 +3,7 @@ import Link from "next/link";
 import { LegalDocument, type LegalSection } from "@/components/auth/LegalDocument";
 import { SITE, SUBSCRIPTION_PLANS, TERMS_VERSION } from "@/lib/constants";
 import { tr } from "@/lib/i18n";
-import { LEGAL_SHELL, OFERTA, legalDate } from "@/lib/i18n/dict/legal";
+import { CONTACT_REFUND_DAYS, LEGAL_SHELL, OFERTA, OFERTA_ADD, legalDate } from "@/lib/i18n/dict/legal";
 import { getLocale } from "@/lib/i18n/server";
 import { AUTO_RELEASE_DAYS } from "@/lib/payments/service";
 import { getSettings } from "@/lib/payments/settings";
@@ -155,8 +155,27 @@ export default async function OfertaPage() {
             <li>{OFERTA.grace[til](grace)}</li>
             <li>{t(OFERTA.afterGrace)}</li>
             <li>{t(OFERTA.payMethods)}</li>
+            <li>{t(OFERTA_ADD.manualTransfer)}</li>
+            <li>{t(OFERTA_ADD.smsAuto)}</li>
+            <li>{t(OFERTA_ADD.tiersExpiry)}</li>
             <li>{t(OFERTA.renewal)}</li>
+            <li>{t(OFERTA_ADD.launchGift)}</li>
             <li>{t(OFERTA.noRefund)}</li>
+          </ul>
+        </>
+      ),
+    },
+    {
+      id: "kontakt",
+      title: t(OFERTA_ADD.kontaktTitle),
+      body: (
+        <>
+          <p>{t(OFERTA_ADD.kontaktP1)}</p>
+          <ul>
+            <li>{t(OFERTA_ADD.kontaktL1)}</li>
+            <li>{t(OFERTA_ADD.kontaktL2)}</li>
+            <li>{OFERTA_ADD.kontaktL3[til](CONTACT_REFUND_DAYS)}</li>
+            <li>{t(OFERTA_ADD.kontaktL4)}</li>
           </ul>
         </>
       ),
@@ -215,6 +234,17 @@ export default async function OfertaPage() {
           <p>{t(OFERTA.kontentP1)}</p>
           <p>{t(OFERTA.kontentP2)}</p>
         </>
+      ),
+    },
+    {
+      id: "maqolalar",
+      title: t(OFERTA_ADD.maqolaTitle),
+      body: (
+        <ul>
+          <li>{t(OFERTA_ADD.maqolaL1)}</li>
+          <li>{t(OFERTA_ADD.maqolaL2)}</li>
+          <li>{t(OFERTA_ADD.maqolaL3)}</li>
+        </ul>
       ),
     },
     {

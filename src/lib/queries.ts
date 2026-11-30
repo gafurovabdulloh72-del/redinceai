@@ -10,6 +10,7 @@ import { getSettings, isTopRated } from "./payments/settings";
 import { listableCondition } from "./subscriptions/access";
 import { escapeLike, translit } from "./utils";
 import { GUEST_VIEWER, isOpenNowFor, tashkentNow, toListItem, type Viewer } from "./privacy";
+import { effectiveResponseHours } from "./response-time-shared";
 
 /** Bloklangan foydalanuvchining profili ro'yxat, statistika va tavsiyalarda chiqmaydi (users.isBanned) */
 function notBanned(): SQL {
@@ -316,12 +317,12 @@ export async function getSkillStats(limit = 12): Promise<Array<{ skill: string; 
  * Ko'rishni yozadi: (mutaxassis, ko'ruvchi kaliti, kun) noyob bo'lsa qo'shiladi va viewCount +1.
  * Qaytaradi: yangi ko'rish hisoblandimi. Xato bo'lsa jim (sahifa yiqilmasin).
  */
-export async function recordProfileView(specialistId: string, viewerKey: string): Promise<boolean> {
+export async function recordProfileView(specialistId: string, viewerKey: string, source?: ViewSource | null): Promise<boolean> {
   const day = tashkentNow().date;
   try {
     const res = await db
       .insert(profileViews)
-      .values({ id: crypto.randomUUID(), specialistId, viewerKey, day })
+      .values({ id: crypto.randomUUID(), specialistId, viewerKey, day, source: source ?? null })
       .onConflictDoNothing({ target: [profileViews.specialistId, profileViews.viewerKey, profileViews.day] })
       .returning({ id: profileViews.id });
     if (!res.length) return false;
@@ -330,6 +331,46 @@ export async function recordProfileView(specialistId: string, viewerKey: string)
   } catch {
     return false;
   }
+}
+
+export type ViewSource = "telegram" | "instagram" | "google" | "direct" | "internal" | "other";
+
+/**
+ * Ko'rish manbasini dag'al guruhga ajratadi (faqat xost — to'liq URL/so'rov saqlanmaydi).
+ * `utm` (utm_source / ?src=) bo'lsa ustun; Referer bo'lmasa — «to'g'ridan-to'g'ri».
+ */
+export function classifyViewSource(referer: string | null | undefined, ownHost: string | null | undefined, utm?: string | null): ViewSource {
+  const u = (utm ?? "").toLowerCase();
+  if (u) {
+    if (/^(tg|telegram)/.test(u)) return "telegram";
+    if (/^(ig|insta)/.test(u)) return "instagram";
+    if (/^google/.test(u)) return "google";
+  }
+  if (!referer) return "direct";
+  let host = "";
+  try {
+    host = new URL(referer).hostname.toLowerCase();
+  } catch {
+    return "other";
+  }
+  if (ownHost && (host === ownHost.toLowerCase() || host === `www.${ownHost.toLowerCase()}`)) return "internal";
+  if (host === "t.me" || host.endsWith(".t.me") || host === "telegram.org" || host.endsWith(".telegram.org") || host === "telegram.me") return "telegram";
+  if (host === "instagram.com" || host.endsWith(".instagram.com")) return "instagram";
+  if (/(^|\.)google\.[a-z.]+$/.test(host) || host === "yandex.ru" || host.endsWith(".yandex.ru") || host.endsWith(".yandex.uz") || host === "www.bing.com") return "google";
+  return "other";
+}
+
+/** 30 kunlik noyob ko'rishlar manba bo'yicha (egasining «Qayerdan keldi» kartasi); manbasiz eski yozuvlar sanalmaydi */
+export async function profileViewSources(specialistId: string, days = 30): Promise<Array<{ source: ViewSource; n: number }>> {
+  const since = tashkentNow(Date.now() - (days - 1) * 86_400_000).date;
+  const rows = await db
+    .select({ source: profileViews.source, n: count() })
+    .from(profileViews)
+    .where(and(eq(profileViews.specialistId, specialistId), gte(profileViews.day, since), isNotNull(profileViews.source)))
+    .groupBy(profileViews.source);
+  return rows
+    .map((r) => ({ source: (r.source ?? "other") as ViewSource, n: Number(r.n) }))
+    .sort((a, b) => b.n - a.n);
 }
 
 /** So'nggi N kundagi noyob ko'rishlar soni (egasining "so'nggi 7 kun" ko'rsatkichi) */
@@ -494,7 +535,7 @@ export async function getCompareSpecialists(ids: string[], viewer: Viewer = GUES
   });
   if (!rows.length) return [];
   const found = rows.map((r) => r.id);
-  const [criteria, proofs] = await Promise.all([
+  const [criteria, proofs, works] = await Promise.all([
     db
       .select({
         id: reviews.specialistId,
@@ -506,7 +547,10 @@ export async function getCompareSpecialists(ids: string[], viewer: Viewer = GUES
       .where(inArray(reviews.specialistId, found))
       .groupBy(reviews.specialistId),
     Promise.all(rows.map((r) => getSocialProof(r.id, r.completedCount))),
+    // Portfolio ishlari soni (taqqoslash jadvalidagi «Portfolio» qatori)
+    db.select({ id: portfolioItems.specialistId, n: count() }).from(portfolioItems).where(inArray(portfolioItems.specialistId, found)).groupBy(portfolioItems.specialistId),
   ]);
+  const workCount = new Map(works.map((w) => [w.id, w.n]));
   const round = (v: number | null) => (v == null || !Number.isFinite(Number(v)) ? null : Math.round(Number(v) * 10) / 10);
   const byId = new Map(criteria.map((c) => [c.id, { quality: round(c.quality), timeliness: round(c.timeliness), communication: round(c.communication) }]));
   const withCover = await withCovers(rows);
@@ -517,7 +561,8 @@ export async function getCompareSpecialists(ids: string[], viewer: Viewer = GUES
     certificatesCount: sp.certificates.length,
     criteria: byId.get(sp.id) ?? ({ quality: null, timeliness: null, communication: null } satisfies CriteriaAverages),
     completed: proofs[i].completed,
-    responseHours: proofs[i].responseHours,
+    responseHours: effectiveResponseHours(sp, proofs[i].responseHours),
+    portfolioCount: workCount.get(sp.id) ?? 0,
   }));
   return unique.map((id) => out.find((x) => x.id === id)).filter((x): x is (typeof out)[number] => Boolean(x));
 }
@@ -899,4 +944,22 @@ export async function proStats(specialistId: string, userId: string, viewersLimi
     topPosts: top.filter((t) => t.views > 0).map((t) => ({ id: t.id, body: (t.body ?? "").slice(0, 90), views: t.views, likes: t.likes })),
     contactsSold: Number(sold?.n ?? 0),
   };
+}
+
+/**
+ * Narx kalkulyatori (/narx-kalkulyator, 2026-11-30): har kasb bo'yicha katalogdagi (listable) mutaxassislar soni va
+ * boshlang'ich narx o'rtachasi/minimumi (0 — «kelishiladi» hisobga olinmaydi). Faqat agregat — shaxsiy ma'lumot yo'q.
+ */
+export async function getCategoryPriceStats(): Promise<Record<string, { n: number; avg: number | null; min: number | null }>> {
+  const rows = await db
+    .select({
+      category: specialists.category,
+      n: count(),
+      avg: sql<number | null>`avg(case when ${specialists.priceFrom} > 0 then ${specialists.priceFrom} end)`,
+      min: sql<number | null>`min(case when ${specialists.priceFrom} > 0 then ${specialists.priceFrom} end)`,
+    })
+    .from(specialists)
+    .where(await listable())
+    .groupBy(specialists.category);
+  return Object.fromEntries(rows.map((r) => [r.category, { n: r.n, avg: r.avg == null ? null : Math.round(Number(r.avg)), min: r.min == null ? null : Number(r.min) }]));
 }

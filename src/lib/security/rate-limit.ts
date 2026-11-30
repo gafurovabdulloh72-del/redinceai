@@ -166,6 +166,11 @@ export const RATE_LIMITS = {
   adminCron: { limit: 6, windowMs: HOUR },
   /** Admin: parol tiklash havolasini yuborish — NISHON foydalanuvchi bo'yicha (xat bombardimoniga qarshi) */
   adminReset: { limit: 5, windowMs: HOUR },
+  /** «Menga mutaxassis toping» (/api/topish) — kirgan: userId, mehmon: IP; AI chaqiruvi bo'lishi mumkin */
+  briefMatch: { limit: 20, windowMs: HOUR },
+  /** Maqola yurakchasi (toggle) va izohi — userId (2026-11-30) */
+  articleLike: { limit: 120, windowMs: HOUR },
+  articleComment: { limit: 30, windowMs: HOUR },
 } as const;
 export type RateLimitName = keyof typeof RATE_LIMITS;
 

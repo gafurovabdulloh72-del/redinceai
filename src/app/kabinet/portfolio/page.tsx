@@ -55,7 +55,7 @@ export default async function PortfolioPage() {
 
       {sp ? (
         <>
-        <ShowcaseLinkCard path={`/p/${sp.slug}`} til={til} />
+        <ShowcaseLinkCard path={`/p/${sp.slug}`} slug={sp.slug} til={til} />
         <PortfolioManager items={items} max={MAX_ITEMS} publicHref={`/mutaxassislar/${sp.slug}#portfolio`} />
         </>
       ) : (

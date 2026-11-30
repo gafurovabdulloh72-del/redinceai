@@ -291,7 +291,7 @@ const feedbackSchemaAi = z.object({
 });
 
 async function answerFeedback(limit: number): Promise<number> {
-  const rows = await db.query.feedbacks.findMany({ where: and(eq(feedbacks.status, "open")), orderBy: [asc(feedbacks.createdAt)], limit: limit * 3 });
+  const rows = await db.query.feedbacks.findMany({ where: and(eq(feedbacks.status, "open"), isNull(feedbacks.reply)), orderBy: [asc(feedbacks.createdAt)], limit: limit * 3 });
   const withUser = rows.filter((f) => f.userId);
   const skip = await decidedRecently("feedback", withUser.map((f) => f.id), 365 * DAY);
   let done = 0;
@@ -312,14 +312,15 @@ Murojaat: ${tag(f.text, 2000)}`;
       continue;
     }
     const reply = r.reply.trim().slice(0, 1500);
-    // Agent 1 qo'shgan `replyToFeedback` bo'lsa — o'sha (saqlash + CAS + bildirishnoma), aks holda to'g'ridan-to'g'ri xabar
-    const fb = (await import("@/lib/feedback")) as Record<string, unknown>;
-    if (typeof fb.replyToFeedback === "function") {
-      await (fb.replyToFeedback as (id: string, text: string, actorId: string | null, opts?: { via?: "admin" | "ai" }) => Promise<unknown>)(f.id, reply, null, { via: "ai" });
-    } else {
-      await notify(f.userId!, "account", u.lang === "ru" ? "Ответ на ваше обращение" : "Murojaatingizga javob", reply, "/yordam").catch(() => undefined);
+    // Saqlash + CAS (takror javob yo'q) + foydalanuvchiga bildirishnoma (sayt + Telegram + email) — admin javobi bilan bir xil yo'l
+    const { replyToFeedback } = await import("@/lib/feedback");
+    try {
+      await replyToFeedback(f.id, reply, null, { via: "ai" });
+    } catch {
+      continue; // boshqa jarayon allaqachon javob bergan (409) — o'tkazib yuboramiz
     }
-    if (!r.needsTeam) await db.update(feedbacks).set({ status: "done" }).where(eq(feedbacks.id, f.id)).catch(() => undefined);
+    // Xato/taklif — jamoa ko'rishi uchun ochiq navbatda qoladi (javob foydalanuvchiga baribir ketdi)
+    if (r.needsTeam) await db.update(feedbacks).set({ status: "open" }).where(eq(feedbacks.id, f.id)).catch(() => undefined);
     await recordAction({ kind: "feedback", targetType: "feedback", targetId: f.id, decision: "reply", reason: reply, label: f.text.slice(0, 80) });
   }
   return done;

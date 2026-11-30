@@ -7,6 +7,7 @@ import { notHiddenCondition, notMutedCondition, pollsFor, trendingTags, type Pol
 import { extractTags } from "@/lib/groups/limits";
 import { getSettings } from "@/lib/payments/settings";
 import { listableCondition } from "@/lib/subscriptions/access";
+import { notDemoCondition } from "@/lib/demo";
 import { listVacancies, type VacancyCard } from "@/lib/vacancies/service";
 import { vacancyFilterSchema } from "@/lib/vacancies/validators";
 import { notBlockedCondition } from "@/lib/privacy/blocks";
@@ -49,6 +50,8 @@ function feedConditions(viewer: Viewer, scope: FeedScope, tag: string | null | u
   const conds: SQL[] = [eq(users.isBanned, false), or(isNull(posts.groupId), eq(groups.isPrivate, false))!, eq(posts.subscribersOnly, false)];
   // Shikoyatlar sababli yashirilgan postlar (faqat muallif/admin ko'radi) va yopiq profil postlari (faqat obunachilar) — lib/moderation, lib/privacy/private-profile
   conds.push(postNotHiddenCondition(viewer), or(isNotNull(posts.groupId), privateProfileCondition(posts.authorId, viewer))!);
+  // Productionda demo (seed) hisoblarning PROFIL postlari lentaga chiqmaydi (lib/demo.ts; jamoa/kanal postlari tegilmaydi)
+  conds.push(or(isNotNull(posts.groupId), notDemoCondition(users.id, users.role))!);
   // «Yaqin do'stlar» postlari: faqat muallifning ro'yxatidagilarga (va o'ziga) ko'rinadi
   conds.push(
     viewer
@@ -225,7 +228,7 @@ export async function storyAuthors(limit = 14): Promise<StoryAuthor[]> {
     .select({ authorId: posts.authorId, latest: sql<number>`max(${posts.createdAt})` })
     .from(posts)
     .innerJoin(users, eq(users.id, posts.authorId))
-    .where(and(gt(posts.createdAt, since), eq(users.isBanned, false)))
+    .where(and(gt(posts.createdAt, since), eq(users.isBanned, false), notDemoCondition(users.id, users.role)))
     .groupBy(posts.authorId)
     .orderBy(desc(sql`max(${posts.createdAt})`))
     .limit(limit * 2);

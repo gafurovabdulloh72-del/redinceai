@@ -1,0 +1,79 @@
+# Haftalik baza zaxirasi (2026-11-30): prod Turso → SQLite fayl (scripts/turso-to-sqlite.mjs) → gzip → workflow artifact
+# (30 kun saqlanadi). TURSO_DATABASE_URL / TURSO_AUTH_TOKEN secrets bo'lmasa jim o'tadi. Faqat O'QIYDI — prod'ga yozmaydi.
+# DIQQAT: artifact'ni repo'ga yozish huquqi bor har kim yuklab oladi (kontaktlar baribir fe1: shifrlangan) — repo'ni ochiq qilmang.
+name: DB backup
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Har yakshanba 21:23 UTC (dushanba 02:23 Toshkent) — kam yuklama payti
+    - cron: "23 21 * * 0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Turso → SQLite zaxira
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+      TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+    steps:
+      - name: Sirlarni tekshirish
+        id: gate
+        run: |
+          if [ -z "${TURSO_DATABASE_URL}" ] || [ -z "${TURSO_AUTH_TOKEN}" ]; then
+            echo "Turso sirlari yo'q — zaxira o'tkazib yuborildi"; echo "run=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Kodni olish
+        if: steps.gate.outputs.run == '1'
+        uses: actions/checkout@v5
+
+      - name: Node 22
+        if: steps.gate.outputs.run == '1'
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      # Skriptlarsiz o'rnatish (build kerak emas — faqat @libsql/client ishlatiladi)
+      - name: Paketlar
+        if: steps.gate.outputs.run == '1'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Nusxalash
+        if: steps.gate.outputs.run == '1'
+        env:
+          DEST: ${{ runner.temp }}/backup/redince.db
+        run: |
+          node scripts/turso-to-sqlite.mjs
+          # WAL'ni asosiy faylga yig'ib, bitta mustaqil fayl qilamiz
+          node --input-type=module -e "import { createClient } from '@libsql/client'; const c = createClient({ url: 'file:' + process.env.DEST }); await c.execute('PRAGMA wal_checkpoint(TRUNCATE)'); await c.execute('PRAGMA journal_mode = DELETE'); c.close();"
+          rm -f "$DEST-wal" "$DEST-shm"
+          gzip -9 "$DEST"
+          echo "STAMP=$(date -u +%Y-%m-%d)" >> "$GITHUB_ENV"
+          ls -lh "$(dirname "$DEST")"
+
+      - name: Artifact
+        if: steps.gate.outputs.run == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: redince-db-${{ env.STAMP }}
+          path: ${{ runner.temp }}/backup/redince.db.gz
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Adminga Telegram (xato bo'lsa)
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
+        run: bash .github/scripts/tg-alert.sh "⚠️ Haftalik baza zaxirasi yiqildi. ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

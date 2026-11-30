@@ -1818,6 +1818,7 @@ test("Saqlash hisobi: mehmon va oddiy foydalanuvchi /api/admin/r2/hisob ni ko'ra
 });
 
 test("Hamjamiyat maqolalari: mehmon 401, foydalanuvchi o'zi e'lon qila olmaydi (tasdiqqa), qoralama begonaga 404, begona tahrir 404, faqat admin tasdiqlaydi", async () => {
+  await dbRun("DELETE FROM rate_limits WHERE key LIKE 'article:%'"); // takroriy sinovlarda kunlik limit to'lib qolmasin
   const body = { title: `Sinov maqola ${Date.now()}`, excerpt: "Qisqa", body: "Bu sinov maqolasining matni. ".repeat(20), tags: ["#Montaj", "sinov", "sinov"] };
   const guest = await fetch(`${BASE}/api/maqolalar`, { method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify(body) });
   assert.equal(guest.status, 401, `mehmon → 401 (keldi: ${guest.status})`);
@@ -1865,4 +1866,125 @@ test("Rasm tahrirlash proksi (/api/upload/rasm): mehmon 401, begona xost / rasm 
     const r = await req("cl", `/api/upload/rasm?url=${encodeURIComponent(u)}`);
     assert.equal(r.status, 404, `${u} → 404 (keldi: ${r.status})`);
   }
+});
+
+/* ======================= 2026-11-30: 50 ta kamchilik bloki + Claude avtopiloti ======================= */
+
+test("Obuna: Max >30 kun faol — Pro sotib olish 422", async (t) => {
+  const sp = (await dbRun("SELECT s.id, s.subscription_until, s.subscription_tier FROM specialists s JOIN users u ON u.id = s.user_id WHERE u.email = 'mutaxassis@redince.uz'")).rows[0];
+  if (!sp) return t.skip("demo mutaxassis yo'q");
+  await dbRun("UPDATE specialists SET subscription_until = ?, subscription_tier = 'max' WHERE id = ?", [Date.now() + 200 * 864e5, sp.id]);
+  try {
+    const r = await req("sp", "/api/subscription/checkout", { method: "POST", body: JSON.stringify({ months: 1, provider: "manual", tier: "pro" }) });
+    assert.equal(r.status, 422, `Pro: ${r.status}`);
+    assert.match((await r.json()).error, /Max obuna/);
+  } finally {
+    await dbRun("UPDATE specialists SET subscription_until = ?, subscription_tier = ? WHERE id = ?", [sp.subscription_until, sp.subscription_tier, sp.id]);
+  }
+});
+
+test("Fikrga javob: mehmon 401, mutaxassis 403, admin 200, takror 409", async (t) => {
+  const g = await fetch(BASE + "/api/admin/fikrlar", { method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify({ id: "x", reply: "salom" }) });
+  assert.equal(g.status, 401);
+  const c = await req("cl", "/api/fikr", { method: "POST", body: JSON.stringify({ kind: "idea", text: "Sec test fikri — javob sinovi" }) });
+  if (c.status !== 201) return t.skip(`fikr: ${c.status}`);
+  const id = (await dbRun("SELECT id FROM feedback WHERE text = 'Sec test fikri — javob sinovi' ORDER BY created_at DESC LIMIT 1")).rows[0].id;
+  try {
+    assert.equal((await req("sp", "/api/admin/fikrlar", { method: "POST", body: JSON.stringify({ id, reply: "Rahmat" }) })).status, 403);
+    if (!COOKIES.ad) return;
+    const a = await req("ad", "/api/admin/fikrlar", { method: "POST", body: JSON.stringify({ id, reply: "Rahmat, ko'rib chiqamiz" }) });
+    assert.equal(a.status, 200);
+    assert.equal((await a.json()).data.delivered, true);
+    assert.equal((await req("ad", "/api/admin/fikrlar", { method: "POST", body: JSON.stringify({ id, reply: "Yana" }) })).status, 409);
+  } finally {
+    await dbRun("DELETE FROM feedback WHERE id = ?", [id]).catch(() => undefined);
+    await dbRun("DELETE FROM notifications WHERE title = 'Fikringizga javob keldi' OR group_key = 'adm:feedback'").catch(() => undefined);
+  }
+});
+
+test("Ommaviy tasdiq: begona 403, admin 200", async () => {
+  for (const p of ["/api/admin/specialists/bulk-verify", "/api/admin/blog/bulk-approve"]) {
+    assert.equal((await req("sp", p, { method: "POST", body: JSON.stringify({ ids: ["nope"] }) })).status, 403, p);
+    assert.equal((await req("cl", p, { method: "POST", body: JSON.stringify({ ids: ["nope"] }) })).status, 403, p);
+    if (COOKIES.ad) assert.equal((await req("ad", p, { method: "POST", body: JSON.stringify({ ids: ["nope"] }) })).status, 200, p);
+  }
+});
+
+test("Maqola yurakcha/izoh: mehmon 401, qoralama 404, begona izohni o'chira olmaydi", async () => {
+  const id = "sec-art-" + Date.now();
+  const draft = id + "-d";
+  await dbRun("insert into articles (id, slug, title, excerpt, body, is_published, published_at, tags, updated_at, created_at) values (?, ?, 'Sec test', '', 'matn', 1, ?, '[]', ?, ?)", [id, id, Date.now(), Date.now(), Date.now()]);
+  await dbRun("insert into articles (id, slug, title, excerpt, body, is_published, tags, updated_at, created_at) values (?, ?, 'Sec draft', '', 'matn', 0, '[]', ?, ?)", [draft, draft, Date.now(), Date.now()]);
+  try {
+    assert.equal((await req("guest", `/api/maqolalar/${id}/like`, { method: "POST" })).status, 401);
+    assert.equal((await req("guest", `/api/maqolalar/${id}/izohlar`, { method: "POST", body: JSON.stringify({ body: "salom dunyo" }) })).status, 401);
+    assert.equal((await req("cl", `/api/maqolalar/${draft}/like`, { method: "POST" })).status, 404);
+    assert.equal((await req("guest", `/api/maqolalar/${draft}/izohlar`)).status, 404);
+    const r = await req("cl", `/api/maqolalar/${id}/izohlar`, { method: "POST", body: JSON.stringify({ body: "Foydali maqola, rahmat" }) });
+    assert.equal(r.status, 201);
+    const cid = (await r.json()).data.item.id;
+    assert.equal((await req("sp", `/api/maqolalar/${id}/izohlar?comment=${cid}`, { method: "DELETE" })).status, 404);
+    assert.equal((await req("cl", `/api/maqolalar/${id}/izohlar?comment=${cid}`, { method: "DELETE" })).status, 200);
+  } finally {
+    await dbRun("delete from article_comments where article_id in (?, ?)", [id, draft]);
+    await dbRun("delete from article_likes where article_id in (?, ?)", [id, draft]);
+    await dbRun("delete from articles where id in (?, ?)", [id, draft]);
+  }
+});
+
+test("Profil kartasi rasmi: yo'q slug 404", async () => {
+  assert.equal((await req("guest", "/api/og/profil/yoq-profil-xyz-123")).status, 404);
+});
+
+test("Kurs chegirmasi: begona o'rnata olmaydi, noto'g'ri qiymat 422", async (t) => {
+  const course = (await dbRun("select c.id, c.title, c.category, c.level, c.price_from from courses c join mentors m on m.id=c.mentor_id join users u on u.id=m.user_id where u.email='mutaxassis@redince.uz' and c.price_from>0 limit 1")).rows[0];
+  if (!course) return t.skip("pullik demo kurs yo'q");
+  const body = (extra) => JSON.stringify({ title: course.title, category: course.category, level: course.level, priceFrom: Number(course.price_from), ...extra });
+  const ends = Date.now() + 2 * 86400000;
+  try {
+    assert.equal((await req("cl", `/api/mentorlik/kurslar/${course.id}`, { method: "PATCH", body: body({ salePrice: 1000, saleEndsAt: ends }) })).status, 403);
+    assert.equal((await req("sp", `/api/mentorlik/kurslar/${course.id}`, { method: "PATCH", body: body({ salePrice: Number(course.price_from), saleEndsAt: ends }) })).status, 422);
+    assert.equal((await req("sp", `/api/mentorlik/kurslar/${course.id}`, { method: "PATCH", body: body({ salePrice: 1000, saleEndsAt: Date.now() - 1000 }) })).status, 422);
+  } finally {
+    await dbRun("update courses set sale_price = null, sale_ends_at = null where id = ?", [course.id]);
+  }
+});
+
+test("Ustozlar reytingi va oferta sahifalari ochiq", async () => {
+  const r = await req("guest", "/mentorlik/ustozlar?tartib=students");
+  assert.equal(r.status, 200);
+  assert.ok(!/@telegram\.local|\+998\d{9}/.test(await r.text()));
+  const o = await req("guest", "/oferta");
+  assert.equal(o.status, 200);
+  assert.match(await o.text(), /id="kontakt"/);
+});
+
+test("Menga mutaxassis toping: mehmon ishlaydi, kontakt yo'q, validatsiya 422", async () => {
+  await dbRun("DELETE FROM rate_limits WHERE key LIKE 'briefMatch:%'");
+  const r = await req("guest", "/api/topish", { method: "POST", body: JSON.stringify({ text: "To'yimga videograf kerak, Samarqandda, 3 mln gacha" }) });
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.ok(Array.isArray(j.data.items) && j.data.items.length <= 5);
+  const raw = JSON.stringify(j.data.items);
+  for (const k of ["phone", "telegram", "instagram", "email", "userId", "contactPrice"]) assert.ok(!raw.includes(`"${k}"`), `kontakt maydoni: ${k}`);
+  assert.equal((await req("guest", "/api/topish", { method: "POST", body: JSON.stringify({ text: "videograf kerak", phone: "1" }) })).status, 422);
+  await dbRun("DELETE FROM rate_limits WHERE key LIKE 'briefMatch:%'");
+});
+
+test("Xarita narx filtri: noto'g'ri oraliq 422", async () => {
+  assert.equal((await req("guest", "/api/map/narx?min=3000000&max=1000000")).status, 422);
+  assert.equal((await req("guest", "/api/map/narx?min=500000&max=1500000")).status, 200);
+});
+
+test("Claude avtopiloti: mehmon 401, begona 403, cron sirsiz 401, noma'lum qarorni bekor qilish 404", async () => {
+  assert.equal((await req("guest", "/api/admin/avtopilot")).status, 401);
+  assert.equal((await req("sp", "/api/admin/avtopilot")).status, 403);
+  assert.equal((await req("cl", "/api/admin/avtopilot", { method: "POST", body: JSON.stringify({ action: "run" }) })).status, 403);
+  assert.equal((await req("sp", "/api/admin/avtopilot", { method: "PATCH", body: JSON.stringify({ moderation: false }) })).status, 403);
+  assert.equal((await fetch(BASE + "/api/cron/avtopilot", { method: "POST", headers: { Authorization: "Bearer notogri" } })).status, 401);
+  if (!COOKIES.ad) return;
+  const g = await req("ad", "/api/admin/avtopilot");
+  assert.equal(g.status, 200);
+  assert.ok("settings" in (await g.json()).data.status);
+  assert.equal((await req("ad", "/api/admin/avtopilot", { method: "POST", body: JSON.stringify({ action: "undo", id: "yoq-qaror" }) })).status, 404);
 });

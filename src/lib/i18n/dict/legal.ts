@@ -330,6 +330,75 @@ export const OFERTA = {
 };
 
 /* ------------------------------------------------------------------ */
+/* OFERTA — 2026-11-30 QO'SHIMCHALARI (kontakt sotuvi, tariflar,       */
+/* ishga tushirish sovg'asi, karta o'tkazmasi, maqolalar moderatsiyasi) */
+/* ------------------------------------------------------------------ */
+/** Noto'g'ri (ishlamaydigan) kontakt uchun pulni qaytarish so'rovi muddati, kun */
+export const CONTACT_REFUND_DAYS = 7;
+
+export const OFERTA_ADD = {
+  /* Kontakt sotuvi — alohida bo'lim */
+  kontaktTitle: { uz: "Mutaxassis kontaktlariga kirish (pullik)", ru: "Доступ к контактам специалиста (платный)" } satisfies Tr,
+  kontaktP1: {
+    uz: "Mutaxassisning aloqa ma'lumotlari (telefon, Telegram, Instagram, email) ommaviy profilda ko'rsatilmaydi. Mijoz yoki boshqa Foydalanuvchi ularni Platformaga haq to'lab ochishi mumkin; to'lov Mutaxassisga emas, Platformaga amalga oshiriladi va axborot-vositachilik xizmati uchun haq hisoblanadi.",
+    ru: "Контактные данные Специалиста (телефон, Telegram, Instagram, email) в публичном профиле не отображаются. Заказчик или иной Пользователь может открыть их за плату Платформе; оплата производится Платформе, а не Специалисту, и является вознаграждением за информационно-посреднические услуги.",
+  } satisfies Tr,
+  kontaktL1: {
+    uz: "Narx kontakt ochilishidan oldin ko'rsatiladi: Mutaxassis darajasi bo'yicha Platforma belgilagan narx yoki Mutaxassis uchun alohida belgilangan narx. Narx to'lov paytida qotiriladi.",
+    ru: "Цена отображается до открытия контакта: цена, установленная Платформой в зависимости от уровня Специалиста, либо индивидуальная цена для данного Специалиста. Цена фиксируется в момент оплаты.",
+  } satisfies Tr,
+  kontaktL2: {
+    uz: "To'lov tasdiqlangach kontakt shu hisob uchun muddatsiz ochiladi va Kabinet → Kontaktlar bo'limida saqlanadi. Ochilgan kontaktni uchinchi shaxslarga tarqatish, ommaviy e'lon qilish yoki reklama yuborish uchun ishlatish taqiqlanadi.",
+    ru: "После подтверждения оплаты контакт открывается для данной учётной записи бессрочно и сохраняется в разделе Кабинет → Контакты. Распространение открытого контакта третьим лицам, его публикация или использование для рекламных рассылок запрещены.",
+  } satisfies Tr,
+  kontaktL3: {
+    uz: (days: number) =>
+      `Agar kontakt noto'g'ri yoki ishlamaydigan bo'lsa (raqam mavjud emas, hisob o'chirilgan va h.k.), Foydalanuvchi to'lovdan keyin ${days} kun ichida qo'llab-quvvatlash xizmatiga murojaat qilib, to'langan summani to'liq qaytarishni so'rashi mumkin. Platforma murojaatni tekshiradi va asosli bo'lsa pulni to'lov usuli bo'yicha qaytaradi; bunday holda kontaktga kirish bekor qilinadi. Mutaxassis javob bermagani yoki xizmat narxi to'g'ri kelmagani qaytarish uchun asos bo'lmaydi.`,
+    ru: (days: number) =>
+      `Если контакт неверен или не работает (номер не существует, аккаунт удалён и т. п.), Пользователь вправе в течение ${days} дней после оплаты обратиться в службу поддержки и потребовать полного возврата уплаченной суммы. Платформа проверяет обращение и при его обоснованности возвращает средства тем же способом оплаты; в этом случае доступ к контакту аннулируется. Отсутствие ответа Специалиста или несогласие с ценой его услуг основанием для возврата не являются.`,
+  },
+  kontaktL4: {
+    uz: "Mutaxassis o'z kontaktlari sotilishini o'chirib qo'yishi mumkin («faqat portfolio» rejimi) — bunda kontakt hech kimga sotilmaydi. Mutaxassis kontaktlarining haqiqiyligi va dolzarbligi uchun javob beradi.",
+    ru: "Специалист вправе отключить продажу своих контактов (режим «только портфолио») — в этом случае контакт никому не продаётся. Специалист отвечает за достоверность и актуальность своих контактов.",
+  } satisfies Tr,
+
+  /* Tariflar — obuna bo'limiga qo'shimcha bandlar */
+  tiersExpiry: {
+    uz: "Tariflar: Standart (bepul), Pro va Max. To'langan tarif faqat to'langan muddat davomida amal qiladi va muddat tugagach avtomatik ravishda Standart tarifga qaytadi — kartadan avtomatik yechib olish yoki avtomatik uzaytirish yo'q. Muddat davomida tarif almashtirilsa, qolgan to'langan vaqt tariflar narxi nisbatida qayta hisoblanadi.",
+    ru: "Тарифы: Стандарт (бесплатно), Pro и Max. Оплаченный тариф действует только в течение оплаченного срока и по его окончании автоматически возвращается к тарифу Стандарт — автоматического списания с карты или автопродления нет. При смене тарифа в течение срока оставшееся оплаченное время пересчитывается пропорционально цене тарифов.",
+  } satisfies Tr,
+  launchGift: {
+    uz: "Ishga tushirish sovg'asi: Platforma e'lon qilgan aksiya muddati davomida ro'yxatdan o'tgan (yoki o'sha paytda ro'yxatda bo'lgan) Mutaxassislarga bir martalik bepul Max tarifi (1 yil) berilishi mumkin. Sovg'a pulga almashtirilmaydi, boshqa hisobga o'tkazilmaydi va bir shaxsga bir marta beriladi; Platforma aksiyani istalgan vaqtda to'xtatishi mumkin, allaqachon berilgan sovg'a muddati oxirigacha amal qiladi. Sovg'a muddati tugagach tarif avtomatik ravishda Standartga qaytadi.",
+    ru: "Подарок к запуску: Специалистам, зарегистрировавшимся в период объявленной Платформой акции (или зарегистрированным на тот момент), может быть единоразово предоставлен бесплатный тариф Max (1 год). Подарок не обменивается на деньги, не передаётся другой учётной записи и предоставляется одному лицу один раз; Платформа вправе прекратить акцию в любое время, уже предоставленный подарок действует до конца срока. По окончании срока подарка тариф автоматически возвращается к Стандарту.",
+  } satisfies Tr,
+
+  /* Karta o'tkazmasi — to'lov usullari (obuna, kontakt, kurslar uchun umumiy) */
+  manualTransfer: {
+    uz: "Kartaga o'tkazma (qo'lda to'lov): Foydalanuvchi ko'rsatilgan rekvizitlarga o'tkazma qiladi va to'lov chekining rasmini (skrinshotini) MAJBURIY ravishda biriktiradi; cheksiz to'lov tasdiqlashga qabul qilinmaydi. To'lov administrator tomonidan yoki quyidagi avtomatik tartibda tasdiqlanadi.",
+    ru: "Перевод на карту (ручная оплата): Пользователь переводит средства по указанным реквизитам и ОБЯЗАТЕЛЬНО прикрепляет изображение (скриншот) чека; платёж без чека к подтверждению не принимается. Платёж подтверждается администратором либо в автоматическом порядке, указанном ниже.",
+  } satisfies Tr,
+  smsAuto: {
+    uz: "Avtomatik tasdiqlash: har bir qo'lda to'lov hisobi uchun Foydalanuvchiga noyob to'lov summasi ko'rsatilishi mumkin (asosiy narxdan 1–999 so'm farq qiladi). Platforma qabul qiluvchi kartaga kelgan bank SMS xabaridagi kirim summasini ochiq hisoblar bilan solishtiradi va summa aynan mos kelsa to'lovni avtomatik tasdiqlaydi. SMS matni saqlanmaydi va hech qayerga yozilmaydi — faqat summa solishtiriladi. Summa noto'g'ri o'tkazilsa, to'lov chek bo'yicha administrator tomonidan tasdiqlanadi. Noyob summadagi farq xizmat narxining bir qismi hisoblanadi.",
+    ru: "Автоматическое подтверждение: для каждого счёта ручной оплаты Пользователю может быть показана уникальная сумма платежа (отличается от основной цены на 1–999 сумов). Платформа сопоставляет сумму поступления из банковского SMS на карту получателя с открытыми счетами и при точном совпадении подтверждает платёж автоматически. Текст SMS не сохраняется и нигде не записывается — сопоставляется только сумма. Если сумма переведена неверно, платёж подтверждается администратором по чеку. Разница в уникальной сумме является частью стоимости услуги.",
+  } satisfies Tr,
+
+  /* Hamjamiyat maqolalari — alohida bo'lim */
+  maqolaTitle: { uz: "Hamjamiyat maqolalari va moderatsiya", ru: "Статьи сообщества и модерация" } satisfies Tr,
+  maqolaL1: {
+    uz: "Har qanday ro'yxatdan o'tgan Foydalanuvchi blog uchun maqola yuborishi mumkin. Maqola e'lon qilinishidan oldin Platforma moderatsiyasidan o'tadi; Platforma maqolani sababini ko'rsatib rad etishi yoki tahrir talab qilishi mumkin. E'lon qilingan maqola muallif tomonidan o'zgartirilsa, u qayta moderatsiyaga yuboriladi.",
+    ru: "Любой зарегистрированный Пользователь может отправить статью в блог. До публикации статья проходит модерацию Платформы; Платформа вправе отклонить статью с указанием причины или потребовать доработки. При изменении опубликованной статьи автором она повторно направляется на модерацию.",
+  } satisfies Tr,
+  maqolaL2: {
+    uz: "Muallif maqola matni va rasmlariga bo'lgan huquqlar o'ziga tegishli ekanini kafolatlaydi. Maqolada reklama, spam, boshqalarning shaxsiy ma'lumotlari, qonunga zid yoki haqoratli kontent bo'lishi taqiqlanadi.",
+    ru: "Автор гарантирует, что права на текст и изображения статьи принадлежат ему. В статье запрещены реклама, спам, персональные данные третьих лиц, противоправный или оскорбительный контент.",
+  } satisfies Tr,
+  maqolaL3: {
+    uz: "Maqolani yuborish orqali muallif Platformaga uni saytda, RSS lentada va Platformaning ijtimoiy tarmoqlarida muallif ismi ko'rsatilgan holda bepul, muddatsiz ko'rsatish uchun oddiy (eksklyuziv bo'lmagan) litsenziya beradi. Muallif maqolani istalgan vaqtda o'chirishi mumkin; hisob o'chirilganda maqolalar ham o'chiriladi.",
+    ru: "Отправляя статью, автор предоставляет Платформе простую (неисключительную) безвозмездную бессрочную лицензию на её показ на сайте, в RSS-ленте и в социальных сетях Платформы с указанием имени автора. Автор вправе удалить статью в любое время; при удалении учётной записи статьи также удаляются.",
+  } satisfies Tr,
+};
+
+/* ------------------------------------------------------------------ */
 /* MAXFIYLIK SIYOSATI                                                  */
 /* ------------------------------------------------------------------ */
 export const MAXFIYLIK = {
@@ -557,4 +626,32 @@ export const VISIBILITY_FIELD_TR: Record<string, Tr> = {
   schedule: { uz: "Ish vaqti", ru: "Рабочее время" },
   gender: { uz: "Jins", ru: "Пол" },
   city: { uz: "Shahar", ru: "Город" },
+};
+
+/* ------------------------------------------------------------------ */
+/* MAXFIYLIK — 2026-11-30 QO'SHIMCHALARI (to'lov ma'lumotlari, kontakt  */
+/* sotuvi, maqolalar)                                                   */
+/* ------------------------------------------------------------------ */
+export const MAXFIYLIK_ADD = {
+  tolovTitle: { uz: "To'lovlar, kontakt sotuvi va maqolalar", ru: "Платежи, продажа контактов и статьи" } satisfies Tr,
+  tolovL1: {
+    uz: "Kartaga o'tkazma bilan to'langanda biriktirilgan chek rasmi faqat to'lovni tasdiqlash uchun saqlanadi; uni faqat to'lovchining o'zi va Platforma administratorlari ko'radi, havolasi ommaga chiqmaydi.",
+    ru: "Изображение чека, прикреплённое при оплате переводом на карту, хранится только для подтверждения платежа; его видят лишь сам плательщик и администраторы Платформы, ссылка на него публично не раскрывается.",
+  } satisfies Tr,
+  tolovL2: {
+    uz: "Bank SMS orqali avtomatik tasdiqlashda SMS xabarining matni saqlanmaydi va jurnallarga yozilmaydi: undan faqat kirim summasi olinib, ochiq hisoblarning noyob summasi bilan solishtiriladi. To'lov kartasining to'liq raqami Platformada saqlanmaydi.",
+    ru: "При автоматическом подтверждении по банковскому SMS текст сообщения не сохраняется и не записывается в журналы: из него извлекается только сумма поступления, которая сопоставляется с уникальной суммой открытых счетов. Полный номер платёжной карты на Платформе не хранится.",
+  } satisfies Tr,
+  tolovL3: {
+    uz: "Kontaktga kirish sotib olinganda Platforma kim, qaysi Mutaxassis kontaktini va qachon ochganini saqlaydi (qaytarish va nizolarni ko'rib chiqish uchun). Mutaxassis o'z kontaktini kim ochganini Kabinetda ko'radi. Kontaktlar (telefon, Telegram, Instagram) bazada shifrlangan holda saqlanadi.",
+    ru: "При покупке доступа к контакту Платформа хранит сведения о том, кто, чей контакт и когда открыл (для рассмотрения возвратов и споров). Специалист видит в Кабинете, кто открыл его контакт. Контакты (телефон, Telegram, Instagram) хранятся в базе в зашифрованном виде.",
+  } satisfies Tr,
+  tolovL4: {
+    uz: "Tarif, obuna muddati va sovg'a (ishga tushirish aksiyasi) haqidagi ma'lumotlar hisob bilan birga saqlanadi va Mutaxassis profilida tarif belgisi (PRO/MAX) sifatida ommaga ko'rinishi mumkin.",
+    ru: "Сведения о тарифе, сроке подписки и подарке (акция к запуску) хранятся вместе с учётной записью и могут быть публично видны в профиле Специалиста в виде значка тарифа (PRO/MAX).",
+  } satisfies Tr,
+  tolovL5: {
+    uz: "Moderatsiyaga yuborilgan maqola e'lon qilingunga qadar faqat muallif va administratorlarga ko'rinadi; e'lon qilingach u muallif ismi va profil havolasi bilan ommaviy bo'ladi. Rad etish sababi faqat muallifga yuboriladi.",
+    ru: "Статья, отправленная на модерацию, до публикации видна только автору и администраторам; после публикации она становится публичной с указанием имени автора и ссылки на профиль. Причина отклонения направляется только автору.",
+  } satisfies Tr,
 };

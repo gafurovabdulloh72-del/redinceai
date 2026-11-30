@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
+import { after } from "next/server";
+import { maybeRunAutopilot } from "@/lib/ai/autopilot";
 import { ArrowRight } from "lucide-react";
 import { ButtonLink } from "@/components/ui";
 import { HomeComposer } from "@/components/feed/HomeComposer";
@@ -10,6 +12,9 @@ import { HomeFeedSwitcher } from "@/components/feed/HomeFeedSwitcher";
 import { FEED_SCOPE_COOKIE as SCOPE_COOKIE } from "@/lib/groups/limits";
 import { Stories } from "@/components/feed/Stories";
 import { OnboardingCard } from "@/components/feed/OnboardingCard";
+import { HowItWorks } from "@/components/feed/HowItWorks";
+/** HowItWorks yopilganda qo'yiladigan cookie (komponentdagi HOW_COOKIE bilan bir xil; klient modulidan konstanta import qilinmaydi) */
+const HOW_COOKIE = "ke_how";
 import { ProfileMeter } from "@/components/feed/ProfileMeter";
 import { ContinueLearningCard } from "@/components/feed/ContinueLearningCard";
 import { continueLearning } from "@/lib/mentorship/service";
@@ -35,6 +40,8 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
  */
 export default async function HomePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [sp, user, til, jar] = await Promise.all([searchParams, getCurrentUser(), getLocale(), cookies()]);
+  // Claude avtopiloti — sayt trafigidan zaxira ishga tushirish (20 daqiqada bir marta, javobdan keyin; lib/ai/autopilot.ts)
+  after(() => maybeRunAutopilot().catch(() => undefined));
   const viewer = user ? { id: user.id, role: user.role } : null;
   const remembered = jar.get(SCOPE_COOKIE)?.value;
   const wanted = typeof sp.scope === "string" ? sp.scope : remembered;
@@ -68,7 +75,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <div className="mx-auto grid max-w-[1040px] gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="mx-auto w-full min-w-0 max-w-[640px] space-y-4 lg:mx-0">
           <h1 className="sr-only">{SITE.name} — lenta</h1>
-          {!user && <WelcomeCard til={til} />}
+          {!user && <WelcomeCard til={til} showHow={jar.get(HOW_COOKIE)?.value !== "0"} />}
           {onboarding && onboardingOpen ? <OnboardingCard steps={onboarding.steps} til={til} /> : own && <ProfileMeter data={own} til={til} className="lg:hidden" />}
           <Stories items={stories} live={live} til={til} saved={saved !== null ? { count: saved } : null} rail={storyItems} me={user ? { id: user.id, name: user.name, avatarUrl: user.avatarUrl } : null} canCreate={canPost} />
           {/* Tugallanmagan kurs — navbatdagi dars (Udemy/Coursera «Continue learning») */}
@@ -91,21 +98,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 }
 
 /** Mehmon uchun qo'shilish kartasi — lenta ustida, ixcham va yassi (landing emas) */
-function WelcomeCard({ til }: { til: Locale }) {
+function WelcomeCard({ til, showHow }: { til: Locale; showHow: boolean }) {
   return (
     <section className="card p-5 sm:p-6" aria-label={tr(til, FEED.welcomeEyebrow)}>
       <span className="eyebrow">{tr(til, FEED.welcomeEyebrow)}</span>
       <h2 className="mt-2 font-display text-[21px] font-semibold leading-tight tracking-tight text-fg sm:text-[24px]">{tr(til, FEED.welcomeTitle)}</h2>
       <p className="mt-2 max-w-prose text-[14px] leading-relaxed text-fg-2">{tr(til, FEED.welcomeText)}</p>
-      {/* Qanday ishlaydi — 3 qadam (kontakt sotuvi modeli): mehmon birinchi qarashda tushunsin */}
-      <ol className="mt-4 grid gap-2 text-[13px] text-fg-2 sm:grid-cols-3">
-        {[FEED.how1, FEED.how2, FEED.how3].map((t, i) => (
-          <li key={i} className="flex items-start gap-2 rounded-[12px] bg-surface-2 px-3 py-2">
-            <span className="mt-px inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-fg text-[11px] font-bold text-bg">{i + 1}</span>
-            <span className="leading-snug">{tr(til, t)}</span>
-          </li>
-        ))}
-      </ol>
+      {/* Qanday ishlaydi — 3 qadam (kontakt sotuvi modeli): mehmon birinchi qarashda tushunsin; yopsa — cookie, qayta chizilmaydi */}
+      {showHow && <HowItWorks til={til === "ru" ? "ru" : "uz"} />}
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <ButtonLink href="/auth/royxat" variant="accent" size="md">
           {tr(til, FEED.start)} <ArrowRight size={16} />
@@ -113,6 +113,11 @@ function WelcomeCard({ til }: { til: Locale }) {
         <Link href="/auth/kirish" className="text-[13.5px] font-semibold text-fg-2 transition hover:text-fg">
           {tr(til, FEED.login)}
         </Link>
+        {!showHow && (
+          <Link href="/topish" className="text-[13.5px] font-semibold text-accent-text transition hover:opacity-80">
+            {til === "ru" ? "Подобрать исполнителя" : "Mutaxassis topish"}
+          </Link>
+        )}
         <Link href="/haqida" className="ml-auto text-[13px] font-semibold text-fg-3 transition hover:text-fg">
           {tr(til, FEED.about)}
         </Link>

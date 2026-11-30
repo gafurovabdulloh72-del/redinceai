@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { contactUnlocks, dmMessages, feedbacks, mentorPayouts, mentors, orders, payments, payouts, postComments, posts, reports, reviews, specialists, stories, subscriptionInvoices, users } from "@/lib/db/schema";
 import { ApiError } from "@/lib/api";
 import { bumpSessionVersion } from "@/lib/auth";
-import { notify, notifyAdmins } from "@/lib/notifications";
+import { ADMIN_GROUPS, notify, notifyAdmins } from "@/lib/notifications";
 import { audit } from "@/lib/security/audit";
 import { rateLimit } from "@/lib/security/rate-limit";
 import { siteUrl } from "@/lib/security/site";
@@ -943,6 +943,8 @@ export async function sendAdminDailyReport(now = Date.now(), opts: { force?: boo
  * O'chiq bo'lsa — avvalgidek: saytda bildirishnoma + Telegramda «Tasdiqlash» tugmasi.
  */
 export async function notifyAdminsNewSpecialist(specialistId: string): Promise<void> {
+  // Claude avtopiloti yangi elementni darhol ko'rib chiqadi (javobdan keyin; kalit yo'q bo'lsa jim)
+  void import("@/lib/ai/autopilot").then((m) => m.kickAutopilot("moderation")).catch(() => undefined);
   try {
     const sp = await db.query.specialists.findFirst({ where: eq(specialists.id, specialistId), columns: { id: true, userId: true, slug: true, title: true, isVerified: true }, with: { user: { columns: { name: true, email: true } } } });
     if (!sp || sp.isVerified) return;
@@ -964,9 +966,9 @@ export async function notifyAdminsNewSpecialist(specialistId: string): Promise<v
           a.id,
           "account",
           `Yangi mutaxassis: ${sp.user.name}`,
-          auto ? `${sp.title} — avtomatik tasdiqlandi.` : `${sp.title} — tasdiqlash navbatida.`,
+          auto ? `${sp.user.name} · ${sp.title} — avtomatik tasdiqlandi.` : `${sp.user.name} · ${sp.title} — tasdiqlash navbatida.`,
           auto ? `/mutaxassislar/${sp.slug}` : "/admin#tasdiqlash",
-          { siteOnly: true },
+          { siteOnly: true, group: ADMIN_GROUPS.newSpecialist },
         ).catch(() => undefined);
         if (!a.telegramChatId) return;
         const keyboard: TelegramButton[][] = auto
@@ -993,6 +995,8 @@ async function autoVerifySpecialist(spId: string): Promise<boolean> {
 
 /** Yangi shikoyat — adminga Telegramda TUGMALAR bilan (yopish / o'chirish / bloklash); saytdagi bildirishnomani route'ning o'zi yozadi */
 export async function notifyAdminsNewReport(reportId: string): Promise<void> {
+  // Claude avtopiloti yangi elementni darhol ko'rib chiqadi (javobdan keyin; kalit yo'q bo'lsa jim)
+  void import("@/lib/ai/autopilot").then((m) => m.kickAutopilot("moderation")).catch(() => undefined);
   try {
     const r = (await listAdminReports("open", 30)).find((x) => x.id === reportId);
     if (!r) return;
@@ -1010,6 +1014,8 @@ export async function notifyAdminsNewReport(reportId: string): Promise<void> {
 
 /** Yangi mentor arizasi — saytda bildirishnoma + Telegramda «Tasdiqlash / Rad etish» tugmalari */
 export async function notifyAdminsMentorApplied(mentorId: string): Promise<void> {
+  // Claude avtopiloti yangi elementni darhol ko'rib chiqadi (javobdan keyin; kalit yo'q bo'lsa jim)
+  void import("@/lib/ai/autopilot").then((m) => m.kickAutopilot("moderation")).catch(() => undefined);
   try {
     const m = await db.query.mentors.findFirst({ where: eq(mentors.id, mentorId), columns: { id: true, headline: true, bio: true, isApproved: true }, with: { user: { columns: { name: true, email: true } } } });
     if (!m || m.isApproved) return;
@@ -1018,7 +1024,7 @@ export async function notifyAdminsMentorApplied(mentorId: string): Promise<void>
     await Promise.all(
       admins.map(async (a) => {
         const lang: BotLang = a.lang === "ru" ? "ru" : "uz";
-        await notify(a.id, "account", `Mentor arizasi: ${m.user.name}`, `${m.headline} — tasdiqlash navbatida.`, "/admin/mentorlik", { siteOnly: true }).catch(() => undefined);
+        await notify(a.id, "account", `Mentor arizasi: ${m.user.name}`, `${m.user.name}: ${m.headline} — tasdiqlash navbatida.`, "/admin/mentorlik", { siteOnly: true, group: ADMIN_GROUPS.mentorApp }).catch(() => undefined);
         if (a.telegramChatId) await sendTelegram(a.telegramChatId, text(lang), { bulk: true, keyboard: [[{ text: L(lang, "✅ Tasdiqlash", "✅ Подтвердить"), data: `adm:ma:ok:${m.id}` }, { text: L(lang, "❌ Rad etish", "❌ Отклонить"), data: `adm:ma:no:${m.id}` }], [panelButton("/admin/mentorlik", L(lang, "👁 Admin panelda", "👁 В админ-панели"))]] });
       }),
     );
@@ -1149,6 +1155,8 @@ export const SUPPORT_PAGE = "/telegram-bot";
 
 /** Yangi fikr (2026-11-04, /api/fikr) — adminlarga saytda bildirishnoma (emailsiz) + Telegramda bitta qisqa xabar (matn parchasi) */
 export async function notifyAdminsNewFeedback(feedbackId: string): Promise<void> {
+  // Claude avtopiloti yangi elementni darhol ko'rib chiqadi (javobdan keyin; kalit yo'q bo'lsa jim)
+  void import("@/lib/ai/autopilot").then((m) => m.kickAutopilot("feedback")).catch(() => undefined);
   try {
     const f = await db.query.feedbacks.findFirst({ where: eq(feedbacks.id, feedbackId) });
     if (!f) return;
@@ -1159,7 +1167,7 @@ export async function notifyAdminsNewFeedback(feedbackId: string): Promise<void>
     const nameOf = (lang: BotLang) => who?.name ?? L(lang, "Mehmon", "Гость");
     const excerpt = f.text.length > 300 ? `${cutPlain(f.text, 300)}…` : f.text;
     // Sayt qo'ng'irog'i (o'zbekcha manba; rus tilidagi adminga `notify()` o'zi o'giradi) — Telegramga quyida alohida, shuning uchun siteOnly
-    await notifyAdmins("account", `${kindOf("uz")}: ${nameOf("uz")}`, `${cutPlain(excerpt, 160)}${f.page ? ` · ${f.page}` : ""}`, "/admin#fikrlar", { siteOnly: true }).catch(() => undefined);
+    await notifyAdmins("account", `${kindOf("uz")}: ${nameOf("uz")}`, `${cutPlain(excerpt, 160)}${f.page ? ` · ${f.page}` : ""}`, "/admin#fikrlar", { siteOnly: true, group: ADMIN_GROUPS.feedback }).catch(() => undefined);
     const admins = await db.query.users.findMany({ where: and(eq(users.role, "admin"), eq(users.isBanned, false), isNotNull(users.telegramChatId)), columns: { telegramChatId: true, lang: true } });
     const shot = f.screenshotUrl ? (f.screenshotUrl.startsWith("/") ? `${site()}${f.screenshotUrl}` : f.screenshotUrl) : "";
     await Promise.all(

@@ -63,6 +63,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // /top — oylik g'oliblar; har oy yangilanadi, shuning uchun monthly
     { url: `${base}/top`, lastModified: STATIC_UPDATED, changeFrequency: "monthly", priority: 0.5 },
     { url: `${base}/narxlar`, lastModified: STATIC_UPDATED, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${base}/narx-kalkulyator`, lastModified: STATIC_UPDATED, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${base}/topish`, lastModified: STATIC_UPDATED, changeFrequency: "monthly", priority: 0.5 },
     { url: `${base}/buyurtma-berish`, lastModified: STATIC_UPDATED, changeFrequency: "monthly", priority: 0.5 },
     { url: `${base}/haqida`, lastModified: STATIC_UPDATED, changeFrequency: "monthly", priority: 0.5 },
     { url: `${base}/yordam`, lastModified: HELP_ARTICLES.reduce<Date>((m, a) => (new Date(a.updated) > m ? new Date(a.updated) : m), STATIC_UPDATED), changeFrequency: "monthly", priority: 0.5 },
@@ -73,6 +75,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...specialists.map((s) => ({ url: `${base}/mutaxassislar/${s.slug}`, lastModified: s.updatedAt, changeFrequency: "weekly" as const, priority: 0.6 })),
     ...jobs.map((j) => ({ url: `${base}/ishlar/${j.id}`, lastModified: j.updatedAt, changeFrequency: "daily" as const, priority: 0.5 })),
     { url: `${base}/mentorlik`, lastModified: courseList[0]?.lastModified ?? now, changeFrequency: "daily" as const, priority: 0.7 },
+    { url: `${base}/mentorlik/ustozlar`, lastModified: mentorList[0]?.lastModified ?? now, changeFrequency: "weekly" as const, priority: 0.5 },
     ...courseList.map((c) => ({ url: `${base}/mentorlik/${c.slug}`, lastModified: c.lastModified, changeFrequency: "weekly" as const, priority: 0.6 })),
     ...mentorList.map((m) => ({ url: `${base}/mentorlik/ustoz/${m.slug}`, lastModified: m.lastModified, changeFrequency: "weekly" as const, priority: 0.6 })),
     // Telegram uslubi (2026-11-02): /jamoalar/[slug] endi chatga redirect — sitemap'ga kiritilmaydi

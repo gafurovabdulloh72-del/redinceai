@@ -256,7 +256,7 @@ export const RATING_CRITERIA = [
 export type RatingCriterionKey = (typeof RATING_CRITERIA)[number]["key"];
 
 /** Foydalanish shartlari versiyasi — o'zgarsa foydalanuvchilardan qayta rozilik so'raladi */
-export const TERMS_VERSION = "2026-10-13";
+export const TERMS_VERSION = "2026-11-30";
 
 /* ------------------------------------------------------------------ */
 /* E'lonlar va takliflar                                               */

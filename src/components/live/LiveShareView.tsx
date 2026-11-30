@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, CalendarClock, Lock, PlayCircle, RadioTower, Ticket } from "lucide-react";
@@ -7,8 +8,11 @@ import type { LiveShareInfo } from "@/lib/live/share";
 import { AvatarImage } from "@/components/ui/AvatarImage";
 import { ShareButton } from "@/components/specialists/ShareButton";
 import { BuyButton } from "@/components/mentorship/PurchaseDialog";
-import { LiveRoomOverlay } from "./LiveRoom";
 import { cn, formatDateTime } from "@/lib/utils";
+
+// Tezlik (2026-11-30): efir oynasi livekit-client va @livekit/* kutubxonalarini tortadi — sahifa yuklanishida emas,
+// efirga kirilganda yuklanadi (alohida bo'lak)
+const LiveRoomOverlay = dynamic(() => import("./LiveRoom").then((m) => m.LiveRoomOverlay), { ssr: false });
 
 /**
  * Efir ulashish sahifasining ko'rinishi: kim/nima/holat + bitta asosiy harakat.

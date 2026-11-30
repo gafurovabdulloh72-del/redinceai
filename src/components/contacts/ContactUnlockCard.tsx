@@ -8,7 +8,7 @@ import { Loader2, Lock, LogIn, Send, ShieldCheck, Unlock } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
 import { showToast } from "@/components/ui/toast";
 import { useLocale } from "@/components/i18n/LocaleProvider";
-import { tr } from "@/lib/i18n";
+import { tr, type Locale } from "@/lib/i18n";
 import { cn, formatPrice } from "@/lib/utils";
 
 const PROVIDER_LABEL = { payme: "Payme", click: "Click", manual: "Karta o'tkazmasi" } as const;
@@ -33,7 +33,29 @@ const T = {
   done: { uz: "Kontakt ochildi 🎉", ru: "Контакт открыт 🎉" },
   err: { uz: "Xatolik", ru: "Ошибка" },
   what: { uz: "Nima ochiladi", ru: "Что откроется" },
+  whyQ: { uz: "Nima uchun to'lanadi?", ru: "За что я плачу?" },
+  why1: { uz: "Telefon, Telegram, Instagram va email bir marta ochiladi — abadiy sizda qoladi (Kabinet → Kontaktlar).", ru: "Телефон, Telegram, Instagram и email открываются один раз — навсегда остаются у вас (Кабинет → Контакты)." },
+  why2: { uz: "Pul platformaga tushadi — ijodkorga emas. Bu buyurtma emas: ish va narxni ijodkor bilan o'zingiz kelishasiz.", ru: "Деньги получает платформа, а не автор. Это не заказ: работу и цену вы обсуждаете с автором напрямую." },
+  why3: { uz: "Kontakt noto'g'ri yoki ishlamasa — «Fikr bildirish» orqali yozing: tekshirib, pulni qaytaramiz.", ru: "Если контакт неверный или не отвечает — напишите через «Обратную связь»: проверим и вернём деньги." },
 };
+
+/** «Nima uchun to'lanadi?» — yig'ilgan qisqa izoh (kontakt sotuvi va buyurtma farqi, qaytarish qoidasi) */
+function WhyPay({ til, className }: { til: Locale; className?: string }) {
+  return (
+    <details className={cn("group rounded-[12px] bg-surface-2 px-3.5 py-2.5 text-[12.5px]", className)}>
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 font-semibold text-fg-2 [&::-webkit-details-marker]:hidden">
+        <ShieldCheck size={14} className="shrink-0 text-success" aria-hidden="true" />
+        {tr(til, T.whyQ)}
+        <span className="ml-auto text-fg-4 transition-transform group-open:rotate-180" aria-hidden="true">▾</span>
+      </summary>
+      <ul className="expand-in mt-2 space-y-1.5 leading-snug text-fg-3">
+        <li>• {tr(til, T.why1)}</li>
+        <li>• {tr(til, T.why2)}</li>
+        <li>• {tr(til, T.why3)}</li>
+      </ul>
+    </details>
+  );
+}
 
 /**
  * Mutaxassis kontaktini PLATFORMAGA to'lab ochish kartasi (profil, contactMode="paid", hali ochilmagan).
@@ -147,6 +169,7 @@ export function ContactUnlockCard({ specialistId, price, loggedIn, loginHref, cl
             </button>
           )}
           <p className="text-center text-[12px] text-fg-3">{tr(til, T.note)}</p>
+          <WhyPay til={til} />
           {/* Kamchilik #59: narx siyosati tushuntiruvi */}
           <p className="text-center text-[12px]">
             <a href="/narxlar" target="_blank" rel="noreferrer" className="font-semibold text-fg-3 underline underline-offset-2 hover:text-fg">
@@ -200,6 +223,7 @@ export function ContactUnlockCard({ specialistId, price, loggedIn, loginHref, cl
             <LogIn size={15} /> {tr(til, T.login)}
           </Link>
         )}
+        <WhyPay til={til} className="mt-3" />
       </div>
 
       {sheet}

@@ -25,7 +25,7 @@ import { uid, formatPrice } from "@/lib/utils";
 import type { PaymentProvider } from "@/lib/constants";
 import { isProviderConfigured } from "@/lib/payments/config";
 import { luhnValid, cardDigits } from "@/lib/payments/card";
-import { EARNING_HOLD_DAYS, MENTOR_FEE_PCT, MIN_PAYOUT, SLOT_HOLD_MS, SUB_DAYS, type PurchaseType } from "./format";
+import { EARNING_HOLD_DAYS, MENTOR_FEE_PCT, MIN_PAYOUT, SLOT_HOLD_MS, SUB_DAYS, effectiveCoursePrice, type PurchaseType } from "./format";
 
 /**
  * Mentorlik to'lovlari — kurs, efir chiptasi, oylik obuna, 1:1 konsultatsiya.
@@ -81,7 +81,7 @@ export async function quoteItem(type: PurchaseType, id: string, buyerId: string)
     if (c.mentor.userId === buyerId) throw new ApiError(400, "O'z kursingizni sotib ololmaysiz");
     const has = await db.query.enrollments.findFirst({ where: and(eq(enrollments.courseId, id), eq(enrollments.userId, buyerId)) });
     if (has) throw new ApiError(409, "Siz bu kursga allaqachon yozilgansiz");
-    return { type, itemId: id, mentorId: c.mentor.id, mentorUserId: c.mentor.userId, courseId: c.id, title: c.title, base: c.priceFrom };
+    return { type, itemId: id, mentorId: c.mentor.id, mentorUserId: c.mentor.userId, courseId: c.id, title: c.title, base: effectiveCoursePrice(c) };
   }
   if (type === "ticket") {
     const s = await db.query.liveStreams.findFirst({ where: eq(liveStreams.id, id) });

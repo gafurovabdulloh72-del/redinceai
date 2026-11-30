@@ -66,7 +66,7 @@ export default async function ShowcasePage({ params }: { params: Params }) {
     : [...sp.portfolio]
         // Videolar oldinda (vitrina — harakatdagi ishlar), keyin rasmlar; tartib ijodkor belgilaganicha
         .sort((a, b) => Number(b.type === "video") - Number(a.type === "video"))
-        .map((p) => ({ id: p.id, title: p.title, type: p.type, url: p.url, thumbnailUrl: p.thumbnailUrl }));
+        .map((p) => ({ id: p.id, title: p.title, type: p.type, url: p.url, thumbnailUrl: p.thumbnailUrl, beforeUrl: p.beforeUrl ?? null }));
 
   const category = CATEGORY_BY_SLUG[sp.category]?.name ?? "";
   const [head, accent] = splitHeadline(sp.title || category || t("Ishlarim", "Мои работы"));

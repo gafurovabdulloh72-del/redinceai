@@ -3,7 +3,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { orders, portfolioItems, posts, specialists, users } from "@/lib/db/schema";
-import { notify, notifyAdmins } from "@/lib/notifications";
+import { ADMIN_GROUPS, notify, notifyAdmins } from "@/lib/notifications";
 
 /**
  * TASDIQLANGAN PROFIL (ko'k belgi) so'rovi (2026-11-04).
@@ -73,7 +73,7 @@ export async function requestVerification(userId: string, userName: string): Pro
     const again = await verificationStatus(userId);
     return { requestedAt: again?.requestedAt ?? now.getTime() };
   }
-  await notifyAdmins("account", `Tasdiq so'rovi: ${userName}`, "Mutaxassis ko'k belgi so'radi — navbatda ko'rib chiqing.", "/admin#tasdiqlash", { skipMail: true }).catch(() => undefined);
+  await notifyAdmins("account", `Tasdiq so'rovi: ${userName}`, `${userName} ko'k belgi so'radi — navbatda ko'rib chiqing.`, "/admin#tasdiqlash", { skipMail: true, group: ADMIN_GROUPS.verifyRequest }).catch(() => undefined);
   return { requestedAt: now.getTime() };
 }
 

@@ -111,7 +111,11 @@ export async function GET(req: Request) {
     challengesClosed: 0,
     workReviewsReminded: 0,
     workReviewsEscalated: 0,
+    qaReminded: 0,
     launchGifts: 0,
+    contactReviewAsks: 0,
+    autopilot: null as Record<string, number> | null,
+    dmResponse: null as { updated: number; withData: number } | null,
     vacancyImported: 0,
     vacancyImportPurged: 0,
     scheduledPublished: 0,
@@ -278,6 +282,13 @@ export async function GET(req: Request) {
   } catch (e) {
     counts.errors.push(`ishSharh: ${e instanceof Error ? e.message : String(e)}`);
   }
+  // (v) Kurs savol-javobi: 48 soat javobsiz savol — ustozga bir martalik eslatma (CAS `mentor_reminded_at`)
+  try {
+    const { remindUnansweredLessonQuestions } = await import("@/lib/mentorship/learning");
+    counts.qaReminded = (await remindUnansweredLessonQuestions(now)).reminded;
+  } catch (e) {
+    counts.errors.push(`kursSavol: ${e instanceof Error ? e.message : String(e)}`);
+  }
 
   // (u) Vakansiya importi: ochiq Telegram kanallari (asosiy jadval — har 15 daqiqa, GitHub Actions; bu kunlik zaxira) + eski jurnal
   try {
@@ -295,6 +306,31 @@ export async function GET(req: Request) {
     counts.launchGifts = await grantLaunchGiftToAll();
   } catch (e) {
     counts.errors.push(`sovga: ${e instanceof Error ? e.message : String(e)}`);
+  }
+
+  // (w) Kontakt ochilganiga 3 kun — xaridorga bir martalik «Fikr qoldiring» (lib/contacts/unlock.ts, CAS)
+  try {
+    const { askContactReviews } = await import("@/lib/contacts/unlock");
+    counts.contactReviewAsks = (await askContactReviews(now)).asked;
+  } catch (e) {
+    counts.errors.push(`kontaktSharh: ${e instanceof Error ? e.message : String(e)}`);
+  }
+
+  // (x) Claude avtopiloti — kunlik zaxira (asosiysi har 20 daqiqa: GitHub workflow + sayt trafigi; lib/ai/autopilot.ts)
+  try {
+    const { runAutopilot } = await import("@/lib/ai/autopilot");
+    const r = await runAutopilot();
+    if (r.ran) counts.autopilot = r.counts;
+  } catch (e) {
+    counts.errors.push(`avtopilot: ${e instanceof Error ? e.message : String(e)}`);
+  }
+
+  // (v) DM javob tezligi: so'nggi 30 kundagi birinchi javob medianasi → specialists.dm_response_minutes (lib/response-time.ts)
+  try {
+    const { refreshDmResponseTimes } = await import("@/lib/response-time");
+    counts.dmResponse = await refreshDmResponseTimes(now);
+  } catch (e) {
+    counts.errors.push(`dmResponse: ${e instanceof Error ? e.message : String(e)}`);
   }
 
   // (o) Oylik TOP: oyning oxirgi kunida g'oliblar e'lon qilinadi va premium beriladi (lib/top.ts; boshqa kunlarda bo'sh)

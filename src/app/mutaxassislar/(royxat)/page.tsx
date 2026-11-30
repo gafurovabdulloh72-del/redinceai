@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { Megaphone, RotateCcw, UserPlus, Wand2 } from "lucide-react";
+import { Megaphone, RotateCcw, UserPlus, Sparkles, Wand2 } from "lucide-react";
 import { ButtonLink, PageHeader } from "@/components/ui";
 import { SpecialistCard } from "@/components/specialists/SpecialistCard";
 import { SpecialistRow } from "@/components/specialists/SpecialistRow";
@@ -207,9 +207,15 @@ export default async function SpecialistsPage({ searchParams }: { searchParams: 
         }
         description={tr(til, KATALOG_X.descriptionShort)}
         action={
-          <ButtonLink href="/buyurtma-berish" variant="outline" size="md" className="self-start sm:self-auto">
-            <Wand2 size={16} className="text-accent" /> {tr(til, KATALOG.wizard)}
-          </ButtonLink>
+          <div className="flex flex-wrap gap-2 self-start sm:self-auto">
+            {/* «Menga mutaxassis toping» (/topish): vazifa matnidan 5 ta mos ijodkor */}
+            <ButtonLink href="/topish" variant="accent" size="md">
+              <Sparkles size={16} /> {til === "ru" ? "Подобрать по задаче" : "Vazifa bo'yicha topish"}
+            </ButtonLink>
+            <ButtonLink href="/buyurtma-berish" variant="outline" size="md">
+              <Wand2 size={16} className="text-accent" /> {tr(til, KATALOG.wizard)}
+            </ButtonLink>
+          </div>
         }
       />
 

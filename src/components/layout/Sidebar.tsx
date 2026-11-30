@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Bell, Bookmark, Briefcase, BriefcaseBusiness, Clapperboard, Compass, CreditCard, GraduationCap, HelpCircle, Home, Info, LayoutDashboard, LogOut, Map, Menu, MessageCircle, MessagesSquare, PlusSquare, Search, UserRound, Users, UsersRound, type LucideIcon, Crown, Trophy, Newspaper} from "lucide-react";
@@ -28,8 +28,6 @@ interface Item {
   badge?: number;
   dot?: boolean;
   authOnly?: boolean;
-  /** Ajratib ko'rsatiladigan band (to'q to'ldirilgan, «Yaratish» kabi) */
-  emphasis?: boolean;
   /** Faollikni o'zi hisoblaydi (masalan Kabinet — /kabinet/* dan chat va bildirishnomalar chiqarib) */
   isActive?: (pathname: string) => boolean;
 }
@@ -107,7 +105,8 @@ export function Sidebar({ user, unread = 0, dmUnread = 0, groupsUnread = 0 }: { 
   // Ikkilamchi bandlar; TOP reyting «Yana» menyusida (panel tinch qolsin).
   // Xarita — Mutaxassislardan OLDIN: hudud bo'yicha ijodkor izlash katalogga kirishdan oldingi qadam.
   const secondary: Item[] = [
-    { href: "/mentorlik", label: SHELL.nav.mentorship, icon: GraduationCap, emphasis: true },
+    // Mentorlik (2026-11-30): oddiy qator — ikkinchi to'q tugma «Yaratish» bilan raqobat qilardi (asosiy CTA bitta bo'lsin)
+    { href: "/mentorlik", label: SHELL.nav.mentorship, icon: GraduationCap },
     { href: "/xarita", label: SHELL.nav.map, icon: Map },
     { href: "/mutaxassislar", label: SHELL.nav.specialists, icon: Users },
     { href: "/vakansiyalar", label: SHELL.nav.vacancies, icon: Briefcase },
@@ -133,7 +132,7 @@ export function Sidebar({ user, unread = 0, dmUnread = 0, groupsUnread = 0 }: { 
     const href = it.authOnly && !user ? login(it.href) : it.href;
     return (
       <li key={it.href}>
-        <Link href={href} aria-current={active ? "page" : undefined} data-tip={tr(til, it.label)} data-tip-pos="right" className={cn(row, it.emphasis ? cn("btn-ink !bg-ink !text-ink-fg hover:!bg-ink hover:!text-ink-fg hover:![filter:none] justify-center font-semibold xl:!justify-center", active && "ring-2 ring-fg/25 ring-offset-2 ring-offset-bg") : active && "bg-fg/[0.06] font-semibold text-fg")}>
+        <Link href={href} aria-current={active ? "page" : undefined} data-tip={tr(til, it.label)} data-tip-pos="right" className={cn(row, active && "bg-fg/[0.06] font-semibold text-fg")}>
           <span className="relative shrink-0">
             <it.icon size={20} strokeWidth={active ? 2.2 : 1.75} />
             {it.badge ? (
@@ -209,19 +208,28 @@ export function Sidebar({ user, unread = 0, dmUnread = 0, groupsUnread = 0 }: { 
                 role="menu"
                 aria-label={tr(til, SHELL.nav.more)}
                 style={{ ["--pop-origin" as string]: "bottom left" }}
-                className={cn("card-floating absolute bottom-[calc(100%+8px)] left-0 w-72 overflow-hidden p-1.5", more.closing ? "pop-out" : "pop-in")}
+                className={cn("card-floating no-scrollbar absolute bottom-[calc(100%+8px)] left-0 max-h-[calc(100dvh-7.5rem)] w-72 overflow-y-auto overscroll-contain p-1.5", more.closing ? "pop-out" : "pop-in")}
               >
-                {user && <MoreItem href="/kabinet/saqlanganlar" icon={Bookmark} label={tr(til, SHELL.menu.saved)} />}
-                <MoreItem href="/top" icon={Crown} label={tr(til, SHELL.nav.top)} />
-                <MoreItem href="/jamoalar" icon={UsersRound} label={tr(til, SHELL.nav.groups)} />
-                <MoreItem href="/konkurs" icon={Trophy} label={tr(til, SHELL.nav.contest)} />
-                <MoreItem href="/savollar" icon={MessagesSquare} label={tr(til, SHELL.nav.qa)} />
-                <MoreItem href="/blog" icon={Newspaper} label={til === "ru" ? "Статьи" : "Maqolalar"} />
-                <MoreItem href="/narxlar" icon={CreditCard} label={tr(til, SHELL.nav.prices)} />
-                <MoreItem href="/yordam" icon={HelpCircle} label={tr(til, SHELL.footer.help)} />
-                <MoreItem href="/haqida" icon={Info} label={tr(til, SHELL.nav.about)} />
-                {/* Fikr bildirish (2026-11-04) — Sheet forma, mehmon ham yubora oladi */}
-                <FeedbackButton variant="menu" />
+                {/* Bo'limlar (2026-11-30): uzun ro'yxat o'rniga yorliqli guruhlar; past ekranda menyu ichida aylanadi */}
+                {user && (
+                  <MoreSection label={til === "ru" ? "Моё" : "Shaxsiy"}>
+                    <MoreItem href="/kabinet/saqlanganlar" icon={Bookmark} label={tr(til, SHELL.menu.saved)} />
+                  </MoreSection>
+                )}
+                <MoreSection label={til === "ru" ? "Обзор" : "Kashf etish"}>
+                  <MoreItem href="/top" icon={Crown} label={tr(til, SHELL.nav.top)} />
+                  <MoreItem href="/jamoalar" icon={UsersRound} label={tr(til, SHELL.nav.groups)} />
+                  <MoreItem href="/konkurs" icon={Trophy} label={tr(til, SHELL.nav.contest)} />
+                  <MoreItem href="/savollar" icon={MessagesSquare} label={tr(til, SHELL.nav.qa)} />
+                  <MoreItem href="/blog" icon={Newspaper} label={til === "ru" ? "Статьи" : "Maqolalar"} />
+                </MoreSection>
+                <MoreSection label={til === "ru" ? "Помощь" : "Yordam"}>
+                  <MoreItem href="/narxlar" icon={CreditCard} label={tr(til, SHELL.nav.prices)} />
+                  <MoreItem href="/yordam" icon={HelpCircle} label={tr(til, SHELL.footer.help)} />
+                  <MoreItem href="/haqida" icon={Info} label={tr(til, SHELL.nav.about)} />
+                  {/* Fikr bildirish (2026-11-04) — Sheet forma, mehmon ham yubora oladi */}
+                  <FeedbackButton variant="menu" />
+                </MoreSection>
                 <div className="my-1 h-px bg-line" />
                 <div className="px-3 py-2.5">
                   <div className="mb-3 flex items-center justify-between gap-2">
@@ -250,9 +258,21 @@ export function Sidebar({ user, unread = 0, dmUnread = 0, groupsUnread = 0 }: { 
   );
 }
 
+/** «Yana» menyusidagi yorliqli guruh (katta harfsiz kichik sarlavha — v6) */
+function MoreSection({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className="py-0.5 [&+&]:mt-0.5 [&+&]:border-t [&+&]:border-line [&+&]:pt-1">
+      <p className="px-3 pb-0.5 pt-1.5 text-[11.5px] font-semibold text-fg-3" aria-hidden>
+        {label}
+      </p>
+      {children}
+    </div>
+  );
+}
+
 function MoreItem({ href, icon: Icon, label }: { href: string; icon: LucideIcon; label: string }) {
   return (
-    <Link href={href} role="menuitem" className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] text-fg transition hover:bg-fg/6">
+    <Link href={href} role="menuitem" className="flex min-h-9 items-center gap-2.5 rounded-lg px-3 py-1.5 text-[14px] text-fg transition hover:bg-fg/6">
       <Icon size={16} className="text-fg-3" /> {label}
     </Link>
   );

@@ -26,6 +26,24 @@ export function qsOf(region: string | null, category: string | null, gender: Gen
   return p.toString();
 }
 
+/** Xarita narx filtri (2026-11-30) — tayyor oraliqlar, so'm; boshlang'ich narx (`priceFrom`) bo'yicha, max=0 — yuqori chegarasiz */
+export const MAP_PRICE_BUCKETS = [
+  { key: "b1", min: 0, max: 500_000, label: "500 minggacha" },
+  { key: "b2", min: 500_000, max: 1_500_000, label: "0,5–1,5 mln" },
+  { key: "b3", min: 1_500_000, max: 3_000_000, label: "1,5–3 mln" },
+  { key: "b4", min: 3_000_000, max: 0, label: "3 mln+" },
+] as const;
+export type PriceRange = { min: number; max: number };
+export const priceBucket = (key: string | null) => MAP_PRICE_BUCKETS.find((b) => b.key === key) ?? null;
+/** Katalog/API querystring qismi: priceMin/priceMax (bo'sh — filtrsiz) */
+export function priceQs(price: PriceRange | null | undefined) {
+  if (!price) return "";
+  const p = new URLSearchParams();
+  if (price.min > 0) p.set("priceMin", String(price.min));
+  if (price.max > 0) p.set("priceMax", String(price.max));
+  return p.toString();
+}
+
 /** API JSON'ida sanalar satr bo'lib keladi */
 export type SerializedSpecialist = Omit<SpecialistListItem, "createdAt" | "updatedAt"> & { createdAt: string; updatedAt: string };
 
@@ -38,8 +56,10 @@ export interface SpecialistList {
  * Filtr bo'yicha mutaxassislar ro'yxati: kesh (sessiya davomida), bekor qilinadigan fetch,
  * xato holati va qayta urinish. enabled=false bo'lsa yuklanmaydi (list=null); bo'sh key — filtrsiz (butun O'zbekiston).
  */
-export function useSpecialistList(region: string | null, category: string | null, gender: Gender | null, limit: number, enabled = true) {
-  const key = qsOf(region, category, gender);
+export function useSpecialistList(region: string | null, category: string | null, gender: Gender | null, limit: number, enabled = true, price: PriceRange | null = null) {
+  const pq = priceQs(price);
+  const base = qsOf(region, category, gender);
+  const key = pq ? (base ? `${base}&${pq}` : pq) : base;
   const [list, setList] = useState<SpecialistList | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +87,8 @@ export function useSpecialistList(region: string | null, category: string | null
     if (region) p.set("region", region);
     if (category) p.set("category", category);
     if (gender) p.set("gender", gender);
+    if (price?.min) p.set("priceMin", String(price.min));
+    if (price?.max) p.set("priceMax", String(price.max));
     fetch(`/api/specialists?${p.toString()}`, { signal: ctrl.signal })
       .then(async (res) => {
         const json = (await res.json()) as { ok: true; data: SpecialistList } | { ok: false; error: string };
@@ -84,7 +106,7 @@ export function useSpecialistList(region: string | null, category: string | null
         if (!ctrl.signal.aborted) setLoading(false);
       });
     return () => ctrl.abort();
-  }, [key, region, category, gender, limit, enabled, attempt, cache]);
+  }, [key, region, category, gender, limit, enabled, attempt, cache]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const retry = () => {
     cache.delete(key);

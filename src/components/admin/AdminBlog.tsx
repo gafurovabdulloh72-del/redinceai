@@ -48,6 +48,27 @@ export function AdminBlog({ initial }: { initial: ArticleCard[] }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   // Hamjamiyat maqolasini rad etish — sabab maydoni ochiq turgan maqola
   const [rejecting, setRejecting] = useState<{ id: string; note: string } | null>(null);
+  // Ommaviy tasdiq: belgilangan (faqat «Tasdiq kutmoqda») maqolalar
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
+  const pendingIds = items.filter((a) => a.reviewState === "pending").map((a) => a.id);
+  const pickedPending = pendingIds.filter((id) => picked.has(id));
+
+  async function bulkApprove() {
+    if (!pickedPending.length || busy) return;
+    if (!(await confirm({ title: `${pickedPending.length} ta maqolani e'lon qilasizmi?`, text: "Har bir muallifga xabar ketadi.", confirmLabel: "E'lon qilish" }))) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/blog/bulk-approve", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: pickedPending }) });
+      const j = (await res.json()) as Api<{ approved: string[]; failed: string[] }>;
+      if (!j.ok) return toast(j.error, "error");
+      toast(`${j.data.approved.length} ta maqola e'lon qilindi${j.data.failed.length ? ` · ${j.data.failed.length} tasida xato` : ""}`, j.data.failed.length ? "error" : "success");
+      setPicked(new Set());
+      await refresh();
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function review(id: string, action: "approve" | "reject", note?: string) {
     const res = await fetch(`/api/admin/blog/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, note }) });
@@ -184,10 +205,21 @@ export function AdminBlog({ initial }: { initial: ArticleCard[] }) {
     // grid-cols-[minmax(0,1fr)]: grid ustuni kontentning eng kichik kengligidan (uzun sarlavha/slug) kengaymasin — telefonda
     // qator ekrandan chiqib ketardi (x≈529); `truncate` faqat `min-w-0` bo'lgan flex elementda ishlaydi
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-      <div>
+      <div className="flex flex-wrap items-center gap-2">
         <Button type="button" onClick={() => setDraft({ ...EMPTY })}>
           <Plus size={15} /> Yangi maqola
         </Button>
+        {pendingIds.length > 1 && (
+          <label className="ml-auto inline-flex cursor-pointer items-center gap-2 text-[12.5px] font-semibold text-fg-2">
+            <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={pickedPending.length === pendingIds.length} onChange={(e) => setPicked(e.target.checked ? new Set(pendingIds) : new Set())} />
+            Hammasini tanlash ({pendingIds.length})
+          </label>
+        )}
+        {pickedPending.length > 0 && (
+          <Button type="button" size="sm" onClick={() => void bulkApprove()} disabled={busy}>
+            {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Tanlanganlarni tasdiqlash ({pickedPending.length})
+          </Button>
+        )}
       </div>
       {items.length === 0 ? (
         <p className="py-6 text-center text-[13.5px] text-fg-3">Hali maqola yo&apos;q — birinchisini yozing.</p>
@@ -196,6 +228,22 @@ export function AdminBlog({ initial }: { initial: ArticleCard[] }) {
           {items.map((a) => (
             <li key={a.id} className="min-w-0 py-2.5">
               <div className="flex min-w-0 items-center gap-3">
+              {a.reviewState === "pending" && (
+                <input
+                  type="checkbox"
+                  aria-label={`Tanlash: ${a.title}`}
+                  className="h-4 w-4 shrink-0 accent-[var(--accent)]"
+                  checked={picked.has(a.id)}
+                  onChange={(e) =>
+                    setPicked((p) => {
+                      const n = new Set(p);
+                      if (e.target.checked) n.add(a.id);
+                      else n.delete(a.id);
+                      return n;
+                    })
+                  }
+                />
+              )}
               <span className="min-w-0 flex-1">
                 <span className="flex min-w-0 items-center gap-2">
                   <a href={`/blog/${a.slug}`} target="_blank" rel="noreferrer" className="min-w-0 truncate text-[14px] font-semibold text-fg hover:underline">

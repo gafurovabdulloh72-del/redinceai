@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -12,6 +13,7 @@ import { AdminEvents } from "@/components/admin/AdminEvents";
 import { AdminHealthCard } from "@/components/admin/AdminHealthCard";
 import { AdminFeedback } from "@/components/admin/AdminFeedback";
 import { AdminHoneypot } from "@/components/admin/AdminHoneypot";
+import { AdminAutopilot } from "@/components/admin/AdminAutopilot";
 import { AdminReadiness } from "@/components/admin/AdminReadiness";
 import { AdminSiteNotice } from "@/components/admin/AdminSiteNotice";
 import { AdminErrors } from "@/components/admin/AdminErrors";
@@ -61,6 +63,7 @@ import { AdminPayoutsQueue, type AdminPayoutRow } from "@/components/admin/Admin
 import { AdminReports } from "@/components/admin/AdminReports";
 import { AdminReviews, type AdminReviewRow } from "@/components/admin/AdminReviews";
 import { AdminSpecialistsTable, type PendingSpecialist } from "@/components/admin/AdminSpecialistsTable";
+import { AdminKpi } from "@/components/admin/AdminKpiChart";
 import { AutoVerifyToggle } from "@/components/admin/AutoVerifyToggle";
 import { PlatformSettingsForm } from "@/components/admin/PlatformSettingsForm";
 import { LaunchGiftCard } from "@/components/admin/LaunchGiftCard";
@@ -133,6 +136,7 @@ const SECTION = "mt-10 scroll-mt-20 sm:mt-12 md:scroll-mt-[4.5rem]";
 
 /** «Tizim» tabi uzun (11 bo'lim) — tepada bo'limlarga tezkor o'tish chiplari (hash → AdminTabs ochadi va aylantiradi) */
 const TIZIM_NAV: Array<[id: string, label: string]> = [
+  ["avtopilot", "Claude avtopiloti"],
   ["tayyorlik", "Tayyorlik"],
   ["sayt-elon", "E'lon va texnik ishlar"],
   ["xatolar", "Xatolar"],
@@ -357,6 +361,10 @@ export default async function AdminPage() {
 
         <AdminTabs tabs={adminTabs}>
           <div>
+        {/* ---------- 30 kunlik KPI (ro'yxat · tushum · faollar) — o'z ma'lumotini Suspense ichida oladi ---------- */}
+        <Suspense fallback={<div className="card m-flat h-[172px] animate-pulse" aria-hidden="true" />}>
+          <AdminKpi />
+        </Suspense>
         {/* ---------- Tasdiqlash navbati ---------- */}
         <section id="tasdiqlash" className={SECTION} aria-labelledby="h-tasdiqlash">
           <AdminSectionHeading
@@ -608,6 +616,12 @@ export default async function AdminPage() {
             </a>
           ))}
         </nav>
+
+        {/* ---------- Claude avtopiloti (2026-11-30) ---------- */}
+        <section id="avtopilot" className={SECTION} aria-labelledby="h-avtopilot">
+          <AdminSectionHeading title={<span id="h-avtopilot">Claude avtopiloti</span>} description="Moderatsiya, fikrlarga javob va kontentni avtomatik bajaradi; har qaror sababi bilan yoziladi va bekor qilinadi." />
+          <AdminAutopilot />
+        </section>
 
         {/* ---------- Ishga tushirishga tayyorlik (2026-11-10) ---------- */}
         <section id="tayyorlik" className={SECTION} aria-labelledby="h-tayyorlik">

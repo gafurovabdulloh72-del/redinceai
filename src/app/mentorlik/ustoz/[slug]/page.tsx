@@ -308,7 +308,7 @@ export default async function MentorChannelPage({ params, searchParams }: { para
                       <span className="text-[11px] font-bold uppercase tracking-wide text-accent-text">{categoryLabelTr(til, c.category)} · {levelLabelTr(til, c.level)}</span>
                       <h3 className="mt-1 line-clamp-2 text-[15px] font-semibold leading-snug text-fg">{c.title}</h3>
                       <p className="mt-auto pt-3 text-[12.5px] text-fg-3">
-                        {lessonsTr(til, c.lessonsCount)} · {formatSomTr(til, c.priceFrom)}
+                        {lessonsTr(til, c.lessonsCount)} · {c.sale ? <><b className="text-accent">{formatSomTr(til, c.sale.price)}</b> <s className="text-fg-4">{formatSomTr(til, c.sale.old)}</s> <span className="font-semibold text-accent">-{c.sale.pct}%</span></> : formatSomTr(til, c.priceFrom)}
                       </p>
                     </div>
                   </Link>

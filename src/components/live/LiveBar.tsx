@@ -1,12 +1,16 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RadioTower } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { showToast } from "@/components/ui/toast";
-import { LiveRoomOverlay } from "./LiveRoom";
 import { BuyButton } from "@/components/mentorship/PurchaseDialog";
 import { ShareButton } from "@/components/specialists/ShareButton";
+
+// Tezlik (2026-11-30): efir oynasi livekit-client va @livekit/* kutubxonalarini tortadi — sahifa yuklanishida emas,
+// efirga kirilganda yuklanadi (alohida bo'lak)
+const LiveRoomOverlay = dynamic(() => import("./LiveRoom").then((m) => m.LiveRoomOverlay), { ssr: false });
 
 type Live = { id: string; title: string; startedAt: number; price?: number; access?: boolean };
 

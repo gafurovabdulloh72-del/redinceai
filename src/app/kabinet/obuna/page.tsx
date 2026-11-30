@@ -13,7 +13,7 @@ import { ProgressRing, type RingTone } from "@/components/subscription/ProgressR
 import { SubscriptionCheckout } from "@/components/subscription/SubscriptionCheckout";
 import { getCurrentUser, loginRedirectPath } from "@/lib/auth";
 import { getSettings } from "@/lib/payments/settings";
-import { proPerks, tierOf } from "@/lib/subscriptions/pro";
+import { activePaidPlan, proPerks, tierOf } from "@/lib/subscriptions/pro";
 import { TierBadge } from "@/components/subscription/TierBadge";
 import { plansFor } from "@/lib/subscriptions/billing";
 import { PlanCompare } from "@/components/subscription/PlanCompare";
@@ -280,6 +280,7 @@ export default async function SubscriptionPage({ searchParams }: { searchParams:
           pendingManual={pendingManual}
           autoConfirm={autoConfirm}
           ctaLabel={renew}
+          active={activePaidPlan(specialist, now.getTime())}
         />
       </section>
 

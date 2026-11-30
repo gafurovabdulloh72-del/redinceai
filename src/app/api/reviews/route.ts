@@ -2,11 +2,11 @@ import { and, eq } from "drizzle-orm";
 import { reviewSuspicion } from "@/lib/reviews/trust";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { reviews, specialists } from "@/lib/db/schema";
+import { contactUnlocks, reviews, specialists } from "@/lib/db/schema";
 import { ApiError, handler, ok, parseBody, parseQuery, requireSession } from "@/lib/api";
 import { reviewDeleteSchema, reviewSchema } from "@/lib/validators";
 import { hasCompletedOrderWith, recalcRating } from "@/lib/queries";
-import { notify, notifyAdmins } from "@/lib/notifications";
+import { ADMIN_GROUPS, notify, notifyAdmins } from "@/lib/notifications";
 import { enforceLimit } from "@/lib/security/rate-limit";
 import { audit } from "@/lib/security/audit";
 import { uid } from "@/lib/utils";
@@ -58,12 +58,21 @@ async function saveReview(req: Request, mode: "upsert" | "update") {
     columns: { id: true, media: true, quality: true, timeliness: true, communication: true, recommend: true },
   });
   if (mode === "update" && !existing) throw new ApiError(404, "Sharh topilmadi");
+  let contactUnlock: { amount: number; createdAt: Date } | null = null;
 
   // "Haqiqiy fikr" sharti: yangi sharh faqat shu mutaxassis bilan YAKUNLANGAN (done) buyurtmasi borlardan;
   // avval qoldirilgan sharhni tahrirlash mumkin. Adminga ham istisno yo'q — sharh faqat haqiqiy ish
   // tajribasidan (admin moderatsiyasi — DELETE'dagi huquq — o'z kuchida qoladi)
+  // Kontakt sotuvi (2026-11-30): buyurtmasiz ishlagan mijoz — to'langan kontakt orqali BITTA sharh (`via="contact"`)
+  let via: "order" | "contact" = "order";
   if (!existing && !(await hasCompletedOrderWith(session.sub, sp.id))) {
-    throw new ApiError(403, "Sharh faqat shu mutaxassis bilan ishingiz yakunlangach qoldiriladi");
+    const unlock = await db.query.contactUnlocks.findFirst({
+      where: and(eq(contactUnlocks.clientId, session.sub), eq(contactUnlocks.specialistId, sp.id), eq(contactUnlocks.status, "paid")),
+      columns: { amount: true, createdAt: true },
+    });
+    if (!unlock) throw new ApiError(403, "Sharh faqat shu mutaxassis bilan ishingiz yakunlangach (yoki kontaktini ochgach) qoldiriladi");
+    via = "contact";
+    contactUnlock = unlock;
   }
   // Yangi rasmlar — faqat o'zi yuklaganlari (sharhda allaqachon borlari tekshirilmaydi)
   const media = input.media ?? existing?.media ?? [];
@@ -86,10 +95,15 @@ async function saveReview(req: Request, mode: "upsert" | "update") {
   } else {
     reviewId = uid();
     // Soxta hisob belgilari bo'lsa sharh «shubhali» saqlanadi: ko'rinadi, lekin reyting/nishonga kirmaydi (lib/reviews/trust.ts)
-    const why = session.role === "admin" ? null : await reviewSuspicion(session.sub, sp).catch(() => null);
-    await db.insert(reviews).values({ id: reviewId, specialistId: sp.id, authorId: session.sub, ...values, suspect: Boolean(why) });
+    let why = session.role === "admin" ? null : await reviewSuspicion(session.sub, sp).catch(() => null);
+    // Kontakt orqali sharh: bepul ochilgan yoki ochilganiga 24 soat bo'lmagan — ish dalili kuchsiz, «shubhali»
+    if (!why && contactUnlock && session.role !== "admin") {
+      if (contactUnlock.amount <= 0) why = "kontakt bepul ochilgan (to'lov yo'q)";
+      else if (Date.now() - contactUnlock.createdAt.getTime() < 24 * 60 * 60 * 1000) why = "kontakt ochilganiga 24 soat bo'lmagan";
+    }
+    await db.insert(reviews).values({ id: reviewId, specialistId: sp.id, authorId: session.sub, ...values, suspect: Boolean(why), via });
     if (why) {
-      await notifyAdmins("report", "Shubhali sharh — tekshiring", `${session.name} → /mutaxassislar/${sp.slug}: ${rating} yulduz. Sabab: ${why}. Tasdiqlanmaguncha reytingga kirmaydi.`, `/mutaxassislar/${sp.slug}#sharh-${reviewId}`, { skipMail: true }).catch(() => undefined);
+      await notifyAdmins("report", "Shubhali sharh — tekshiring", `${session.name} → /mutaxassislar/${sp.slug}: ${rating} yulduz. Sabab: ${why}. Tasdiqlanmaguncha reytingga kirmaydi.`, `/mutaxassislar/${sp.slug}#sharh-${reviewId}`, { skipMail: true, group: ADMIN_GROUPS.suspectReview }).catch(() => undefined);
     }
   }
   await recalcRating(sp.id);

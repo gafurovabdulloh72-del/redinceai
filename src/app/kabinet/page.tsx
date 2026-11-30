@@ -44,7 +44,10 @@ import { ORDER_STATUS_LABEL, type OrderStatus } from "@/lib/constants";
 import { proposalsSentToday } from "@/lib/jobs/server";
 import { getSettings } from "@/lib/payments/settings";
 import { isOnVacation, tashkentNow } from "@/lib/privacy";
-import { dailyProfileViews, getOrdersForUser, proStats } from "@/lib/queries";
+import { dailyProfileViews, getOrdersForUser, proStats, profileViewSources } from "@/lib/queries";
+import { ViewSourcesCard } from "@/components/kabinet/ViewSourcesCard";
+import { RecentStoriesCard } from "@/components/kabinet/RecentStoriesCard";
+import { myRecentStories } from "@/lib/stories/service";
 import { proposalLimitFor, tierOf, VIEWERS_LIST } from "@/lib/subscriptions/pro";
 import { TierBadge } from "@/components/subscription/TierBadge";
 import { subscriptionState, type SubscriptionState } from "@/lib/subscriptions/access";
@@ -182,6 +185,8 @@ export default async function KabinetPage() {
   const tier = sp ? tierOf(sp) : "free";
   const isPro = tier !== "free";
   const pstats = sp && isPro ? await proStats(sp.id, user.id, VIEWERS_LIST[tier]).catch(() => null) : null;
+  const viewSources = sp ? await profileViewSources(sp.id).catch(() => []) : [];
+  const recentStories = await myRecentStories(user.id).catch(() => []);
 
   /* ---------- To'lov kutilmoqda banneri (kamchilik #54): oxirgi 7 kunda ochilgan, hali to'lanmagan hisob ---------- */
   const pendingInvoice = await db.query.subscriptionInvoices
@@ -492,6 +497,8 @@ export default async function KabinetPage() {
           </div>
         </section>
       )}
+      {sp && <ViewSourcesCard rows={viewSources} til={til === "ru" ? "ru" : "uz"} />}
+      <RecentStoriesCard rows={recentStories} til={til === "ru" ? "ru" : "uz"} />
       {sp && !isPro && (
         <section className="card mt-5 flex flex-col gap-3 p-5 sm:flex-row sm:items-center" aria-labelledby="pro-teaser-title">
           <div className="min-w-0 flex-1">

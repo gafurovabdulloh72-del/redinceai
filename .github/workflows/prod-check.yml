@@ -40,3 +40,12 @@ jobs:
       # Paket o'rnatilmaydi — skript faqat node:test + fetch ishlatadi
       - name: Prod tekshiruvi
         run: node --test scripts/prod-check.mjs
+
+      # Tekshiruv yiqilsa — adminga Telegram (TELEGRAM_BOT_TOKEN + ADMIN_CHAT_ID secrets; bo'lmasa jim o'tadi)
+      - name: Adminga Telegram
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
+        run: |
+          bash .github/scripts/tg-alert.sh "⚠️ Prod tekshiruvi yiqildi: ${PROD_URL}. ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

@@ -10,6 +10,7 @@ import { ReferralCard } from "@/components/mentorship/ReferralCard";
 import { CourseReviewForm } from "@/components/mentorship/CourseReviewForm";
 import { CourseCard } from "@/components/mentorship/CourseCard";
 import { CoursePreview } from "@/components/mentorship/CoursePreview";
+import { SaleCountdown } from "@/components/mentorship/SalePrice";
 import { CourseSaveButton } from "@/components/mentorship/CourseSaveButton";
 import { ShareButton } from "@/components/specialists/ShareButton";
 import { StickyCta } from "@/components/ui/StickyCta";
@@ -67,6 +68,8 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
   // Kamchilik #57: narx yonida taxminiy $ ekvivalenti
   const settings = await getSettings().catch(() => null);
   const usdRate = settings?.usdRate ?? 0;
+  /** Amaldagi narx: chegirma faol bo'lsa — chegirma narxi */
+  const nowPrice = c.sale?.price ?? c.priceFrom;
   const refundDays = settings?.courseRefundDays ?? 0;
   const ld = {
     "@context": "https://schema.org",
@@ -83,7 +86,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
         ...(c.reviewsCount > 0 && c.rating > 0
           ? { aggregateRating: { "@type": "AggregateRating", ratingValue: c.rating, reviewCount: c.reviewsCount, bestRating: 5, worstRating: 1 } }
           : {}),
-        offers: { "@type": "Offer", price: c.priceFrom, priceCurrency: "UZS", availability: "https://schema.org/InStock", url: `${SITE_URL}/mentorlik/${c.slug}` },
+        offers: { "@type": "Offer", price: c.sale?.price ?? c.priceFrom, priceCurrency: "UZS", availability: "https://schema.org/InStock", url: `${SITE_URL}/mentorlik/${c.slug}` },
         hasCourseInstance: { "@type": "CourseInstance", courseMode: "online", courseWorkload: `PT${Math.max(1, c.lessonsCount)}H` },
       },
       {
@@ -343,8 +346,10 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
         {/* Yon panel: narx + yozilish */}
         <aside id="kursga-yozilish" className="min-w-0 max-sm:order-first lg:sticky lg:top-24 lg:self-start">
           <div className="card-elevated p-5 m-flat max-sm:px-4 max-sm:pb-4 max-sm:pt-0">
-            <p className="text-[26px] font-bold leading-none text-fg">{formatSomTr(til, c.priceFrom)}</p>
-            {c.priceFrom > 0 && usdRate > 0 && <p className="mt-1 text-[12.5px] text-fg-3">{formatUsd(c.priceFrom, usdRate)}</p>}
+            <p className={cn("text-[26px] font-bold leading-none", c.sale ? "text-accent" : "text-fg")}>{formatSomTr(til, nowPrice)}</p>
+            {/* Chegirma: eski narx chizilgan, «-N%», qolgan vaqt (xarid narxini baribir server `quoteItem` hal qiladi) */}
+            {c.sale && <SaleCountdown sale={c.sale} til={til} />}
+            {nowPrice > 0 && usdRate > 0 && <p className="mt-1 text-[12.5px] text-fg-3">{formatUsd(nowPrice, usdRate)}</p>}
             {c.enrolled && c.progressPct > 0 && (
               <div className="mt-3">
                 <div className="mb-1 flex justify-between text-[12px] font-semibold text-fg-3">
@@ -362,7 +367,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
                   {tr(til, MS.editCourse)}
                 </Link>
               ) : (
-                <EnrollButton courseId={c.id} enrolled={c.enrolled} loggedIn={Boolean(user)} firstLessonId={c.enrolled ? resumeLesson : firstLesson} price={c.priceFrom} />
+                <EnrollButton courseId={c.id} enrolled={c.enrolled} loggedIn={Boolean(user)} firstLessonId={c.enrolled ? resumeLesson : firstLesson} price={nowPrice} />
               )}
             </div>
             {/* Pulni qaytarish kafolati — admin sozlamasi (0 — ko'rsatilmaydi; va'dani faqat platforma bera oladi) */}
@@ -405,7 +410,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
       {!c.isOwner && !c.enrolled && (
         <StickyCta targetId="kursga-yozilish">
           <a href="#kursga-yozilish" className="btn-accent press flex h-12 items-center justify-between rounded-full px-5 text-[15px] font-semibold shadow-[var(--shadow-3)]">
-            <span className="truncate">{formatSomTr(til, c.priceFrom)}</span>
+            <span className="truncate">{formatSomTr(til, nowPrice)}{c.sale ? ` · -${c.sale.pct}%` : ""}</span>
             <span className="inline-flex items-center gap-1.5">{c.priceFrom ? tr(til, MS.enroll) : tr(til, MS.startFree)} <ChevronLeft size={16} className="rotate-180" /></span>
           </a>
         </StickyCta>

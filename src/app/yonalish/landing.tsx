@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, BadgeCheck, ChevronDown, ChevronRight, Map as MapIcon, Star, Wallet } from "lucide-react";
+import { ArrowRight, BadgeCheck, BookOpen, ChevronDown, ChevronRight, Map as MapIcon, Star, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
 import { ButtonLink, EmptyState, PageHeader } from "@/components/ui";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
@@ -10,6 +10,8 @@ import { CompareTray } from "@/components/specialists/CompareTray";
 import { CATEGORIES, CATEGORY_BY_SLUG, REGIONS, REGION_BY_SLUG, SITE, TOP_RATED_RULE, type Category, type Region } from "@/lib/constants";
 import { GUEST_VIEWER } from "@/lib/privacy";
 import { getLandingIndex, getLandingStats, listSpecialists } from "@/lib/queries";
+import { listArticles, type ArticleCard } from "@/lib/blog";
+import { translit } from "@/lib/utils";
 import { specialistFilterSchema } from "@/lib/validators";
 import { formatPrice } from "@/lib/utils";
 import { SITE_URL } from "@/lib/site-url";
@@ -19,6 +21,19 @@ import { jsonLdHtml } from "@/lib/seo/json-ld";
  * SEO landing sahifalari (F59/F60): /yonalish/[category] va /yonalish/[category]/[region].
  * Faqat MEHMON ma'lumoti (toListItem + GUEST_VIEWER) — sahifa keshlanishi mumkin, ko'ruvchiga bog'liq emas.
  */
+
+/**
+ * Kasbga mos 3 tagacha maqola: teg (slug yoki nom) mos kelsa — birinchi, keyin sarlavha/qisqa matnda kasb nomi o'zagi.
+ * Oxirgi 80 ta e'lon qilingan maqola ichidan (bitta so'rov).
+ */
+async function relatedArticles(cat: Category): Promise<ArticleCard[]> {
+  const all = await listArticles(80);
+  const tags = new Set([cat.slug, cat.slug.replace(/-/g, ""), translit(cat.name).replace(/\s+/g, ""), translit(cat.name).split(" ")[0], translit(cat.plural).split(" ")[0]]);
+  const stem = translit(cat.name).split(" ")[0].slice(0, 6);
+  const byTag = all.filter((a) => a.tags.some((t) => tags.has(translit(t))));
+  const byText = stem.length >= 4 ? all.filter((a) => !byTag.includes(a) && translit(`${a.title} ${a.excerpt}`).includes(stem)) : [];
+  return [...byTag, ...byText].slice(0, 3);
+}
 
 /** "Videograflar" → "videograflar"; "UI/UX dizaynerlar", "3D artistlar" — o'zgarmaydi */
 function lowerFirst(s: string) {
@@ -66,7 +81,7 @@ export async function landingMetadata(cat: Category, region: Region | null): Pro
 
 export async function LandingPage({ cat, region }: { cat: Category; region: Region | null }) {
   const filter = specialistFilterSchema.parse({ category: cat.slug, region: region?.slug, limit: 12 });
-  const [list, stats, index] = await Promise.all([listSpecialists(filter, GUEST_VIEWER), getLandingStats(cat.slug, region?.slug), getLandingIndex()]);
+  const [list, stats, index, articles] = await Promise.all([listSpecialists(filter, GUEST_VIEWER), getLandingStats(cat.slug, region?.slug), getLandingIndex(), relatedArticles(cat).catch(() => [])]);
 
   const place = placeForms(region);
   const plural = lowerFirst(cat.plural);
@@ -282,6 +297,28 @@ export async function LandingPage({ cat, region }: { cat: Category; region: Regi
                     {c.plural}
                   </span>
                 )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* Foydali maqolalar (kasb tegi yoki sarlavhasida kasb nomi bo'lgan e'lon qilingan blog maqolalari; bo'lmasa — blok yo'q) */}
+      {articles.length > 0 && (
+        <section className="mt-14" aria-labelledby="landing-articles">
+          <h2 id="landing-articles" className="font-display text-[20px] font-semibold tracking-tight text-fg">
+            Foydali maqolalar
+          </h2>
+          <ul className="mt-4 grid gap-3 max-sm:gap-0 max-sm:divide-y max-sm:divide-line max-sm:border-y max-sm:border-line sm:grid-cols-3">
+            {articles.map((a) => (
+              <li key={a.id}>
+                <Link href={`/blog/${a.slug}`} className="card card-hover m-plain flex h-full items-start gap-3 p-4">
+                  <BookOpen size={18} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+                  <span className="min-w-0">
+                    <span className="line-clamp-2 text-[14.5px] font-semibold leading-snug text-fg">{a.title}</span>
+                    {a.excerpt && <span className="mt-1 line-clamp-2 block text-[12.5px] leading-snug text-fg-3">{a.excerpt}</span>}
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>

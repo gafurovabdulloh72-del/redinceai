@@ -3,6 +3,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { specialists } from "@/lib/db/schema";
 import { SUBSCRIPTION_LAUNCH_AT, SUBSCRIPTION_PLANS } from "@/lib/constants";
 import type { PlatformSettings } from "@/lib/payments/settings";
+import { notDemoCondition } from "@/lib/demo";
 
 /**
  * Mutaxassis obunasi — YAGONA qoida manbai (katalog, xarita, qidiruv, sitemap, buyurtma/taklif, kabinet banneri).
@@ -92,11 +93,13 @@ export function canReceiveOrders(sp: SubscriptionSubject, s: SubscriptionSetting
  * Vaqtlar ms butun sonlar. `and(notBanned(), listableCondition(s))` ko'rinishida qo'shing.
  */
 export function listableCondition(s: SubscriptionSettings, now: Date = new Date()): SQL {
-  if (s.subscriptionEnforced !== 1) return sql`1 = 1`;
+  // Productionda demo (seed) mutaxassislar ommaviy ro'yxatlarga kirmaydi (lib/demo.ts)
+  const demo = notDemoCondition(specialists.userId);
+  if (s.subscriptionEnforced !== 1) return demo;
   const trialMs = s.subscriptionTrialDays * DAY;
   const cutoff = now.getTime() - s.subscriptionGraceDays * DAY;
   // Imtiyozli shaxslar obunadan qat'i nazar doim ko'rinadi
-  return sql`(${specialists.isPrivileged} = 1 or coalesce(${specialists.subscriptionUntil}, max(${specialists.createdAt}, ${SUBSCRIPTION_LAUNCH_AT}) + ${trialMs}) >= ${cutoff})`;
+  return sql`(${specialists.isPrivileged} = 1 or coalesce(${specialists.subscriptionUntil}, max(${specialists.createdAt}, ${SUBSCRIPTION_LAUNCH_AT}) + ${trialMs}) >= ${cutoff}) and ${demo}`;
 }
 
 /** Reja chegirmasi (%): SUBSCRIPTION_PLANS'da yo'q oylar uchun 0 */

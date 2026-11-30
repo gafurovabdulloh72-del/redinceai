@@ -40,6 +40,7 @@ export function ShareButton({
   title,
   url,
   qrDownloadHref,
+  storyImageHref,
   className,
   size = "md",
   variant = "outline",
@@ -49,6 +50,8 @@ export function ShareButton({
   /** Berilmasa — window.location.href */
   url?: string;
   qrDownloadHref?: string;
+  /** Egasiga: story uchun profil kartasi rasmi (/api/og/profil/<slug>?f=story&yuklab=1) */
+  storyImageHref?: string;
   className?: string;
   size?: "sm" | "md" | "lg";
   variant?: "glass" | "ghost" | "tint-soft" | "outline";
@@ -160,6 +163,11 @@ export function ShareButton({
                   {qrDownloadHref && (
                     <a href={qrDownloadHref} download className="press mt-3 inline-flex h-10 items-center gap-1.5 rounded-full border border-line px-4 text-[13px] font-semibold text-fg transition hover:border-fg">
                       <Download size={14} aria-hidden /> {tr(til, PROFIL_X.shareQrDownload)}
+                    </a>
+                  )}
+                  {storyImageHref && (
+                    <a href={storyImageHref} download className="press mt-2 inline-flex h-10 items-center gap-1.5 rounded-full border border-line px-4 text-[13px] font-semibold text-fg transition hover:border-fg">
+                      <Download size={14} aria-hidden /> {til === "ru" ? "Картинка для сторис" : "Story uchun rasm"}
                     </a>
                   )}
                 </div>

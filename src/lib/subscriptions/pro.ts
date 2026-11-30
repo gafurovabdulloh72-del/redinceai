@@ -31,6 +31,22 @@ export function tierOf(sp: ProSubject, now = Date.now()): Tier {
   return "free";
 }
 
+/** Max faol bo'lsa va shuncha kundan ko'p qolgan bo'lsa — Pro sotib olib bo'lmaydi (pastroq tarif muddatni «yeb» qo'ymasin) */
+export const DOWNGRADE_BLOCK_DAYS = 30;
+
+/** To'langan (yoki sovg'a qilingan) faol obuna: tarif va tugash vaqti (ms); yo'q bo'lsa null */
+export function activePaidPlan(sp: ProSubject, now = Date.now()): { tier: "pro" | "max"; until: number } | null {
+  const until = ms(sp.subscriptionUntil);
+  if (until <= now) return null;
+  return { tier: sp.subscriptionTier === "max" ? "max" : "pro", until };
+}
+
+/** Pastroq tarifni (Max → Pro) sotib olish taqiqlanganmi */
+export function isDowngradeBlocked(sp: ProSubject, wanted: "pro" | "max", now = Date.now()): boolean {
+  const a = activePaidPlan(sp, now);
+  return Boolean(a && a.tier === "max" && wanted === "pro" && a.until - now > DOWNGRADE_BLOCK_DAYS * 86_400_000);
+}
+
 export function isProSpecialist(sp: ProSubject, now = Date.now()): boolean {
   return tierOf(sp, now) !== "free";
 }

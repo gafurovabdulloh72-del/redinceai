@@ -6,6 +6,7 @@ import { briefUsers, toPostViews, type UserBrief } from "@/lib/groups/service";
 import type { ReactionKind } from "@/lib/groups/limits";
 import { getSettings } from "@/lib/payments/settings";
 import { listableCondition } from "@/lib/subscriptions/access";
+import { notDemoCondition } from "@/lib/demo";
 import { blockedPeerIds } from "@/lib/privacy/blocks";
 import { canViewPost } from "@/lib/social/post-access";
 
@@ -99,7 +100,7 @@ async function loadCandidates(): Promise<Candidate[]> {
       .from(posts)
       .innerJoin(users, eq(users.id, posts.authorId))
       // Reels — OMMAVIY kashfiyot: «yaqin do'stlar» postlari bu hovuzga umuman kirmaydi (nomzodlar keshi ko'ruvchiga bog'liq emas)
-      .where(and(isNull(posts.groupId), sql`${posts.media} != '[]'`, eq(users.isBanned, false), eq(posts.hiddenByReports, false), eq(posts.audience, "public")))
+      .where(and(isNull(posts.groupId), sql`${posts.media} != '[]'`, eq(users.isBanned, false), eq(posts.hiddenByReports, false), eq(posts.audience, "public"), notDemoCondition(users.id, users.role)))
       .orderBy(desc(posts.createdAt))
       .limit(400),
     db
@@ -339,7 +340,7 @@ export async function topCreatorsBetween(from: Date, to: Date, limit = 20): Prom
     .select({ userId: specialists.userId, category: specialists.category, regionSlug: specialists.regionSlug, isVerified: specialists.isVerified, rating: specialists.rating, reviewCount: specialists.reviewCount })
     .from(specialists)
     .innerJoin(users, eq(users.id, specialists.userId))
-    .where(and(inArray(specialists.userId, ids), eq(users.isBanned, false), eq(specialists.isHidden, false)));
+    .where(and(inArray(specialists.userId, ids), eq(users.isBanned, false), eq(specialists.isHidden, false), notDemoCondition(specialists.userId)));
   const sp = new Map(spRows.map((s) => [s.userId, s]));
   const brief = await briefUsers(ids);
   const out: TopCreator[] = [];

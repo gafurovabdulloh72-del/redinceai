@@ -3,7 +3,7 @@
 import { BuyButton } from "@/components/mentorship/PurchaseDialog";
 import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import Link from "next/link";
-import { AtSign, BadgeCheck, BarChart3, CalendarClock, Clock, FolderPlus, MapPin, Music2, Copy, CornerDownRight, ExternalLink, EyeOff, Heart, ImagePlus, Link2, MessageCircle, Pencil, Pin, PinOff, Radio, RadioTower, Send, Trash2, UserRoundX, UsersRound, X } from "lucide-react";
+import { AtSign, BadgeCheck, BarChart3, CalendarClock, Camera, Video, Clock, FolderPlus, MapPin, Music2, Copy, CornerDownRight, ExternalLink, EyeOff, Heart, ImagePlus, Link2, MessageCircle, Pencil, Pin, PinOff, Radio, RadioTower, Send, Trash2, UserRoundX, UsersRound, X } from "lucide-react";
 import { firstUrl, RichText } from "./RichText";
 import { MentionField } from "./MentionInput";
 import { postPermalink, ReactionButton, ReactorsButton, SaveButton, ShareAction, type ReactionState } from "./Reactions";
@@ -26,7 +26,7 @@ import { CollectionSheet } from "@/components/social/CollectionSheet";
 import { PostStatsSheet } from "@/components/social/PostStatsSheet";
 import { AudiencePicker, PlaceField, SchedulePicker, TagPeopleSheet, type TaggedUser } from "@/components/social/PostExtras";
 import { captureVideoPoster, isVideoAttachment, uploadAttachment, type Attachment } from "@/components/chat/attachments";
-import { MusicPicker, QuotaLine, useQuota, type MusicDraft } from "@/components/stories/StoryComposer";
+import { MusicPicker, QuotaLine, useQuota, type MusicDraft } from "@/components/stories/StoryMusic";
 import { MusicChip } from "@/components/social/MusicChip";
 import { COMMENT_MAX, POLL_OPTIONS_MAX, POLL_OPTIONS_MIN, POLL_OPTION_MAX, POST_BODY_MAX, POST_MEDIA_MAX } from "@/lib/groups/limits";
 import type { PostView, UserBrief } from "@/lib/groups/service";
@@ -627,6 +627,37 @@ export function Composer({
               e.target.value = "";
             }}
           />
+          {/* Telefonda kamerani to'g'ridan-to'g'ri ochish: Reels uchun video yoki rasm (capture) */}
+          <label aria-label="Kamera: video yozish" title="Kamera: video" className={cn(toolBtn(false), "cursor-pointer sm:hidden", (uploading || media.length >= POST_MEDIA_MAX) && "pointer-events-none opacity-50")}>
+            <Video size={18} />
+            <input
+              type="file"
+              accept="video/*"
+              capture="environment"
+              className="sr-only"
+              tabIndex={-1}
+              disabled={uploading || media.length >= POST_MEDIA_MAX}
+              onChange={(e) => {
+                void pick(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          <label aria-label="Kamera: rasm olish" title="Kamera: rasm" className={cn(toolBtn(false), "cursor-pointer sm:hidden", (uploading || media.length >= POST_MEDIA_MAX) && "pointer-events-none opacity-50")}>
+            <Camera size={18} />
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="sr-only"
+              tabIndex={-1}
+              disabled={uploading || media.length >= POST_MEDIA_MAX}
+              onChange={(e) => {
+                void pick(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </label>
           {allowPoll && (
             <button type="button" onClick={() => setPollOpen((v) => !v)} aria-pressed={pollOpen} aria-label={tr(til, FEED.poll)} title={tr(til, FEED.poll)} className={toolBtn(pollOpen)}>
               <BarChart3 size={18} />

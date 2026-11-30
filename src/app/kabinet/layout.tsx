@@ -82,18 +82,24 @@ function SubscriptionPill({ st, til }: { st: SubscriptionState; til: "uz" | "ru"
 }
 
 /** Navigatsiyadagi obuna nuqtasi: faol — yashil, tugayapti / imtiyozli muddat — sariq, faol emas — qizil; talab o'chiq — nuqtasiz */
-function subscriptionDot(st: SubscriptionState): { dot: KabinetNavDot; dotLabel: string } | null {
+function subscriptionDot(st: SubscriptionState, ru = false): { dot: KabinetNavDot; dotLabel: string } | null {
   switch (st.status) {
     case "off":
       return null;
     case "expired":
-      return { dot: "danger", dotLabel: "obuna faol emas" };
+      return { dot: "danger", dotLabel: ru ? "подписка не активна" : "obuna faol emas" };
     case "grace":
-      return { dot: "warning", dotLabel: `imtiyozli muddat: ${st.daysLeft} kun qoldi` };
+      return { dot: "warning", dotLabel: ru ? `льготный период: осталось ${st.daysLeft} дн.` : `imtiyozli muddat: ${st.daysLeft} kun qoldi` };
     default:
-      return st.daysLeft <= EXPIRING_DAYS
-        ? { dot: "warning", dotLabel: `${st.status === "trial" ? "sinov muddati" : "obuna"} tugashiga ${st.daysLeft} kun qoldi` }
-        : { dot: "success", dotLabel: st.status === "trial" ? "sinov muddati faol" : "obuna faol" };
+      if (st.daysLeft <= EXPIRING_DAYS) {
+        return {
+          dot: "warning",
+          dotLabel: ru
+            ? `${st.status === "trial" ? "пробный период" : "подписка"}: осталось ${st.daysLeft} дн.`
+            : `${st.status === "trial" ? "sinov muddati" : "obuna"} tugashiga ${st.daysLeft} kun qoldi`,
+        };
+      }
+      return { dot: "success", dotLabel: st.status === "trial" ? (ru ? "пробный период активен" : "sinov muddati faol") : ru ? "подписка активна" : "obuna faol" };
   }
 }
 
@@ -137,7 +143,7 @@ export default async function KabinetLayout({ children }: { children: React.Reac
   ]);
   // Obuna holati (yagona qoida — subscriptions/access.ts): navigatsiya nuqtasi va banner
   const subState = user.specialist ? subscriptionState(user.specialist, settings) : null;
-  const subDot = subState ? subscriptionDot(subState) : null;
+  const subDot = subState ? subscriptionDot(subState, til === "ru") : null;
 
   // Profil to'ldirilganlik nuqtasi: mutaxassis profili yetarlicha to'ldirilmagan bo'lsa (sarlavha/bio/narx/ko'nikma/rasm/aloqa — 6 ta mezon)
   const sp = user.specialist;

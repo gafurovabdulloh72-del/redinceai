@@ -6,6 +6,8 @@ import { after } from "next/server";
 import { Avatar } from "@/components/ui";
 import { readingMinutes } from "@/lib/blog-shared";
 import { ArticleBody } from "@/components/blog/ArticleBody";
+import { ArticleSocial } from "@/components/blog/ArticleSocial";
+import { articleSocialSummary, listArticleComments } from "@/lib/blog-social";
 import { SafeImage } from "@/components/specialists/SafeImage";
 import { getCurrentUser } from "@/lib/auth";
 import { bumpArticleView, getArticle, listArticles } from "@/lib/blog";
@@ -39,6 +41,10 @@ export default async function ArticlePage({ params }: { params: Params }) {
   if (!a) notFound();
   if (a.isPublished && user?.id !== a.authorId) after(() => bumpArticleView(a.id).catch(() => undefined));
   const more = a.authorId && a.community ? (await listArticles(4, { authorId: a.authorId })).filter((x) => x.id !== a.id).slice(0, 3) : [];
+  // Yurakcha va izohlar — faqat e'lon qilingan maqolada
+  const [social, comments] = a.isPublished
+    ? await Promise.all([articleSocialSummary(a.id, user?.id ?? null).catch(() => null), listArticleComments(a.id, user ? { id: user.id, role: user.role } : null).catch(() => [])])
+    : [null, []];
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -123,6 +129,7 @@ export default async function ArticlePage({ params }: { params: Params }) {
           <ArticleBody body={a.body} />
         </div>
       </article>
+      {social && <ArticleSocial articleId={a.id} slug={a.slug} loggedIn={Boolean(user)} initialLikes={social.likes} initialLiked={social.liked} initialComments={comments} />}
       {more.length > 0 && (
         <section className="mt-10 border-t border-line pt-6">
           <h2 className="text-[16px] font-bold text-fg">Muallifning boshqa maqolalari</h2>

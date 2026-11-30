@@ -134,6 +134,62 @@ export async function storyViewers(storyId: string, viewer: { id: string; role: 
   return rows.map((r) => ({ user: brief.get(r.viewerId), at: r.createdAt.getTime() })).filter((x) => x.user);
 }
 
+export interface StoryStats {
+  views: number;
+  /** Stiker javoblari (so'rovnoma/savol) — aniq, shu story bo'yicha */
+  answers: number;
+  /** DM orqali kelgan ❤️ va javoblar — TAXMINIY: shu story va muallifning keyingi story'si orasidagi oyna */
+  likes: number;
+  replies: number;
+}
+
+/**
+ * Story statistikasi (faqat muallif/admin). ❤️/javob DM sifatida yuboriladi (story ID'si xabarda yo'q),
+ * shuning uchun ular story'ning faol oynasida (keyingi story yoki muddat tugaguncha) muallifga kelgan
+ * «❤️ Story…» / «↩ Story…» xabarlari bo'yicha sanaladi.
+ */
+export async function storyStats(storyId: string, viewer: { id: string; role: string }): Promise<StoryStats> {
+  const s = await db.query.stories.findFirst({ where: eq(stories.id, storyId), columns: { authorId: true, viewsCount: true, createdAt: true, expiresAt: true } });
+  if (!s) throw new ApiError(404, "Story topilmadi");
+  if (s.authorId !== viewer.id && viewer.role !== "admin") throw new ApiError(403, "Ruxsat yo'q");
+  const from = s.createdAt.getTime();
+  const nextRow = await db.get<{ t: number | null }>(sql`select min(created_at) as t from stories where author_id = ${s.authorId} and created_at > ${from}`);
+  const to = Math.min(s.expiresAt.getTime(), Number(nextRow?.t ?? Infinity));
+  const [ans, dm] = await Promise.all([
+    db.get<{ n: number }>(sql`select count(*) as n from story_sticker_answers where story_id = ${storyId}`),
+    db.get<{ likes: number; replies: number }>(sql`
+      select
+        sum(case when m.body like '❤️ Story%' then 1 else 0 end) as likes,
+        sum(case when m.body like '↩ Story%' then 1 else 0 end) as replies
+      from dm_messages m join conversations c on c.id = m.conversation_id
+      where (c.a_id = ${s.authorId} or c.b_id = ${s.authorId}) and m.sender_id <> ${s.authorId}
+        and m.deleted_at is null and m.created_at >= ${from} and m.created_at < ${to}`),
+  ]);
+  return { views: s.viewsCount, answers: Number(ans?.n ?? 0), likes: Number(dm?.likes ?? 0), replies: Number(dm?.replies ?? 0) };
+}
+
+/** Egasining so'nggi N kundagi story'lari (Kabinet ro'yxati): ko'rishlar soni bilan */
+export async function myRecentStories(userId: string, days = 7): Promise<Array<{ id: string; createdAt: number; expiresAt: number; views: number; kind: "image" | "video" | "text"; thumb: string | null; caption: string | null }>> {
+  const rows = await db.query.stories.findMany({
+    where: and(eq(stories.authorId, userId), gt(stories.createdAt, new Date(Date.now() - days * 86_400_000))),
+    orderBy: [desc(stories.createdAt)],
+    limit: 40,
+    columns: { id: true, createdAt: true, expiresAt: true, viewsCount: true, media: true, caption: true },
+  });
+  return rows.map((r) => {
+    const isVideo = Boolean(r.media && (r.media.type?.startsWith("video") || /\.(mp4|webm|mov)(\?|$)/i.test(r.media.url)));
+    return {
+      id: r.id,
+      createdAt: r.createdAt.getTime(),
+      expiresAt: r.expiresAt.getTime(),
+      views: r.viewsCount,
+      kind: r.media ? (isVideo ? "video" : "image") : "text",
+      thumb: r.media ? (isVideo ? (r.media.poster ?? null) : r.media.url) : null,
+      caption: r.caption ? r.caption.slice(0, 80) : null,
+    };
+  });
+}
+
 /** Cron: muddati 3 kundan oldin tugagan story'lar o'chiriladi (ko'rishlar kaskad bilan) */
 export async function purgeExpiredStories(): Promise<number> {
   const res = await db.delete(stories).where(lt(stories.expiresAt, new Date(Date.now() - 3 * 86_400_000)));

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { GraduationCap, RadioTower, Search } from "lucide-react";
+import { ChevronRight, GraduationCap, RadioTower, Search } from "lucide-react";
 import { Avatar } from "@/components/ui";
 import { CATEGORY_ICON, CourseCard } from "@/components/mentorship/CourseCard";
 import { COURSE_SORTS, CourseFilters, type FilterState } from "@/components/mentorship/CourseFilters";
@@ -149,7 +149,12 @@ export default async function MentorlikPage({ searchParams }: { searchParams: Pr
       {/* Ustozlar — kurslardan keyin (asosiy kontent — kurslar); telefonda story-doira qatori, sm+ da kartalar */}
       {mentors.length > 0 && !browsing && (
         <section className="mt-5">
-          <h2 className="mb-2 text-[15px] font-bold text-fg">{tr(til, MS.mentors)}</h2>
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <h2 className="text-[15px] font-bold text-fg">{tr(til, MS.mentors)}</h2>
+            <Link href="/mentorlik/ustozlar" className="inline-flex items-center gap-0.5 text-[13px] font-semibold text-fg-3 hover:text-fg">
+              {til === "ru" ? "Рейтинг" : "Reyting"} <ChevronRight size={14} aria-hidden />
+            </Link>
+          </div>
           <ul className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:hidden">
             {mentors.map((m) => (
               <li key={m.id} className="w-[72px] shrink-0">
