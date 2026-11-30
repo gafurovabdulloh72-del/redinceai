@@ -76,6 +76,15 @@ async function recalcReview(reviewId: string): Promise<void> {
   await recalcRating(r.specialistId).catch(() => undefined);
 }
 
+/** Claude avtopiloti (lib/ai/autopilot.ts): nishonni yashirish/qaytarish + sharhda reytingni qayta hisoblash. true — kontent topildi */
+export async function setTargetHidden(targetType: AutoHideTarget, targetId: string, hidden: boolean): Promise<boolean> {
+  const meta = await targetMeta(targetType, targetId);
+  if (!meta) return false;
+  await setHidden(targetType, targetId, hidden);
+  if (targetType === "review") await recalcReview(targetId);
+  return true;
+}
+
 const LABEL: Record<AutoHideTarget, string> = { post: "Postingiz", comment: "Izohingiz", review: "Sharhingiz" };
 const ADMIN_LABEL: Record<AutoHideTarget, string> = { post: "Post", comment: "Izoh", review: "Sharh" };
 

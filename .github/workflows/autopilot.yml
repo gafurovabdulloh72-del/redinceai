@@ -1,0 +1,31 @@
+name: Claude avtopiloti
+
+# Claude avtopiloti (lib/ai/autopilot.ts): moderatsiya, fikrlarga javob, kanal posti/maqola — har 20 daqiqada
+# /api/cron/avtopilot ni chaqiradi. Sirlar: PROD_URL va CRON_SECRET
+# (Vercel'dagi bilan bir xil). Sirlar bo'lmasa jim o'tadi. GitHub jadvali ba'zan bir necha daqiqa kechikadi — bu normal.
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: autopilot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Avtopilotni ishga tushirish
+        env:
+          PROD_URL: ${{ secrets.PROD_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$PROD_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::notice::PROD_URL yoki CRON_SECRET siri yo'q — o'tkazib yuborildi (docs/DEPLOY.md)"
+            exit 0
+          fi
+          code=$(curl -sS -o out.json -w '%{http_code}' -m 320 -X POST -H "Authorization: Bearer $CRON_SECRET" "${PROD_URL%/}/api/cron/avtopilot" || echo 000)
+          echo "HTTP $code"; head -c 1500 out.json || true; echo
+          if [ "$code" != "200" ]; then echo "::warning::Avtopilot javobi $code"; fi

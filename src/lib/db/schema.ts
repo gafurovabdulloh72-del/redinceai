@@ -586,6 +586,35 @@ export const platformSettings = sqliteTable("platform_settings", {
     .default(sql`(unixepoch() * 1000)`),
 });
 
+/**
+ * CLAUDE AVTOPILOTI (2026-11-30, lib/ai/autopilot.ts): admin o'rniga Claude qabul qilgan har bir qaror — moderatsiya
+ * (profil/maqola/shikoyat/mentor), fikrga javob, kanal posti/maqola. `undoneAt` — admin bekor qilgan; `undo` — qaytarish
+ * uchun kerakli holat (JSON). Admin panel → Tizim → «Claude avtopiloti».
+ */
+export const aiActions = sqliteTable(
+  "ai_actions",
+  {
+    id: text("id").primaryKey(),
+    /** verify | article | report | mentor | feedback | channel_post | blog_post */
+    kind: text("kind").notNull(),
+    targetType: text("target_type").notNull(),
+    targetId: text("target_id").notNull(),
+    /** approve | reject | hide | keep | reply | publish | skip */
+    decision: text("decision").notNull(),
+    reason: text("reason").notNull().default(""),
+    /** Ko'rsatish uchun qisqa nom (profil ismi, maqola sarlavhasi…) */
+    label: text("label").notNull().default(""),
+    undo: text("undo", { mode: "json" }).$type<Record<string, unknown> | null>(),
+    undoneAt: integer("undone_at", { mode: "timestamp_ms" }),
+    undoneBy: text("undone_by"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (t) => [index("ai_actions_created_idx").on(t.createdAt), uniqueIndex("ai_actions_target_uq").on(t.kind, t.targetId, t.decision)],
+);
+export type AiAction = typeof aiActions.$inferSelect;
+
 /* Rate limiting (serverless uchun bazada) */
 export const rateLimits = sqliteTable(
   "rate_limits",
