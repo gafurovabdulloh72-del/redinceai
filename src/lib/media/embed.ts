@@ -11,6 +11,8 @@ export interface VideoEmbed {
   /** Tik (9:16) yoki keng (16:9) — ko'ruvchi o'lchamini tanlash uchun */
   vertical: boolean;
   provider: "youtube" | "vimeo" | "instagram" | "tiktok" | "drive" | "telegram";
+  /** Asl havola — «Manbada ochish» tugmasi uchun */
+  page?: string;
 }
 
 export function videoEmbed(url: string): VideoEmbed | null {
@@ -44,7 +46,8 @@ export function videoEmbed(url: string): VideoEmbed | null {
   }
   if (host === "t.me" || host === "telegram.me") {
     const m = u.pathname.match(/^\/(?:s\/)?([A-Za-z][\w]{3,31})\/(\d{1,9})\/?$/);
-    if (m) return { src: `https://t.me/${m[1]}/${m[2]}?embed=1&mode=tme`, vertical: false, provider: "telegram" };
+    // DIQQAT: Telegram katta videolarni (~20 MB+) tashqi saytda ko'rsatmaydi («Media is too big») — UI ostida «Telegramda ochish» bor
+    if (m) return { src: `https://t.me/${m[1]}/${m[2]}?embed=1&mode=tme`, vertical: false, provider: "telegram", page: `https://t.me/${m[1]}/${m[2]}` };
   }
   return null;
 }

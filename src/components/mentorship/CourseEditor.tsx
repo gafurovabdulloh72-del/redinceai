@@ -3,13 +3,15 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Eye, GripVertical, Pencil, ImagePlus, Loader2, Plus, Trash2, Upload, Video } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Crop, Eye, GripVertical, Pencil, ImagePlus, Loader2, Plus, Trash2, Upload, Video } from "lucide-react";
 import { haptic, prefersReducedMotion } from "@/components/motion/haptics";
 import { SafeImage } from "@/components/specialists/SafeImage";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { uploadAttachment } from "@/components/chat/attachments";
 import { ImageCropper } from "@/components/kabinet/ImageCropper";
+import { imageUrlToFile } from "@/lib/image-edit";
+import { showToast } from "@/components/ui/toast";
 import { LessonForm, type LessonFull } from "./LessonForm";
 import { MENTOR_CATEGORIES, COURSE_LEVELS, MENTOR_LIMITS, COURSE_LANGUAGES } from "@/lib/mentorship/format";
 import { useLocale } from "@/components/i18n/LocaleProvider";
@@ -270,6 +272,20 @@ export function CourseEditor({ course, lessons: initialLessons }: { course: Cour
               {coverUp ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} {tr(til, MK.coverAlt)}
               <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) setCropFile(f); e.target.value = ""; }} />
             </label>
+            {coverUrl && (
+              <button
+                type="button"
+                disabled={coverUp}
+                onClick={async () => {
+                  const f = await imageUrlToFile(coverUrl);
+                  if (f) setCropFile(f);
+                  else showToast(til === "ru" ? "Не удалось открыть изображение — загрузите заново" : "Rasmni ochib bo'lmadi — qayta yuklang", "error");
+                }}
+                className="press mt-1.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-[10px] border border-line text-[12.5px] font-semibold text-fg-2 transition hover:border-fg hover:text-fg disabled:opacity-50"
+              >
+                <Crop size={14} /> {til === "ru" ? "Редактировать" : "Tahrirlash"}
+              </button>
+            )}
             {cropFile && <ImageCropper file={cropFile} aspect={16 / 9} outWidth={1280} title={tr(til, MK.cropCover)} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); void uploadCover(f); }} />}
           </div>
           {/* Maydonlar */}

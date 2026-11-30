@@ -19,10 +19,11 @@ const TABS: ReadonlyArray<{ key: "umumiy" | "daromad" | "vazifalar"; href: strin
 
 export type MentorTab = (typeof TABS)[number]["key"] | "sahifa";
 
+/* md+: o'ng tomonda yuqori «UZ · tema» kapsulasi (fixed, layout.tsx) turadi — «Sahifam» tugmasi uning ostiga tushmasin */
 export async function MentorNav({ active }: { active: MentorTab }) {
   const til = await getLocale();
   return (
-    <nav aria-label={tr(til, MK.navAria)} className="-mx-4 mb-5 flex items-center gap-2 border-b border-line px-4 sm:mx-0 sm:px-0">
+    <nav aria-label={tr(til, MK.navAria)} className="-mx-4 mb-5 flex items-center gap-2 border-b border-line px-4 sm:mx-0 sm:px-0 md:pr-[118px]">
       <ul className="no-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto">
         {TABS.map((t) => {
           const on = t.key === active;

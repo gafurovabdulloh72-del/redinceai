@@ -9,6 +9,8 @@ import { Button, ButtonLink, Spinner } from "@/components/ui";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { SafeImage } from "@/components/specialists/SafeImage";
 import { ImageCropper } from "@/components/kabinet/ImageCropper";
+import { imageUrlToFile } from "@/lib/image-edit";
+import { showToast } from "@/components/ui/toast";
 import { useUnsavedGuard } from "@/components/kabinet/useUnsavedGuard";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
 import { VisibilityChip } from "@/components/kabinet/VisibilityChip";
@@ -1788,6 +1790,21 @@ export function ProfileForm({
                 <Button type="button" variant="outline" size="sm" onClick={() => coverRef.current?.click()} disabled={uploading}>
                   {uploading ? <Spinner /> : <Camera size={14} />} {tr(til, T.uploadImage)}
                 </Button>
+                {f.coverUrl && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={uploading}
+                    onClick={async () => {
+                      const file = await imageUrlToFile(f.coverUrl);
+                      if (file) setCropCover(file);
+                      else showToast(til === "ru" ? "Не удалось открыть изображение — загрузите заново" : "Rasmni ochib bo'lmadi — qayta yuklang", "error");
+                    }}
+                  >
+                    {til === "ru" ? "Редактировать" : "Tahrirlash"}
+                  </Button>
+                )}
                 {f.coverUrl && (
                   <Button type="button" variant="ghost" size="sm" onClick={() => set({ coverUrl: "" })} className="text-danger-text hover:bg-danger-soft hover:text-danger-text">
                     <Trash2 size={14} /> {tr(til, T.removeImage)}

@@ -1116,6 +1116,11 @@ function AddForm({ onAdded, onClose }: { onAdded: () => void; onClose?: () => vo
                 </>
               )}
             </div>
+            {type === "video" && /^https?:\/\/(?:www\.)?(?:t|telegram)\.me\//i.test(url.trim()) && (
+              <p className="mt-2 rounded-[10px] bg-warning-soft px-3 py-2 text-[12.5px] leading-snug text-warning-text">
+                {til === "ru" ? "Telegram не показывает большие видео (~20 МБ+) на других сайтах — посетители увидят «Media is too big». Лучше загрузите файл кнопкой «Загрузить видео»." : "Telegram katta videolarni (~20 MB+) boshqa saytlarda ko'rsatmaydi — mijoz «Media is too big» ko'radi. Yaxshisi videoni «Video yuklash» tugmasi bilan fayl qilib yuklang."}
+              </p>
+            )}
             {/* Yuklash jarayoni */}
             {(uploading || (progress > 0 && progress < 100)) && (
               <div className="mt-2" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-label={tr(til, P.uploadingAria)}>

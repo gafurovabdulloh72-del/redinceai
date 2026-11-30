@@ -3,11 +3,12 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, ImagePlus, Loader2, Plus, Radio, Trash2, X } from "lucide-react";
+import { ArrowUpRight, Crop, ImagePlus, Loader2, Plus, Radio, Trash2, X } from "lucide-react";
 import { Spinner } from "@/components/ui";
 import { showToast } from "@/components/ui/toast";
 import { uploadAttachment } from "@/components/chat/attachments";
 import { ImageCropper } from "@/components/kabinet/ImageCropper";
+import { imageUrlToFile } from "@/lib/image-edit";
 import { MENTOR_CATEGORIES, MENTOR_LIMITS } from "@/lib/mentorship/format";
 import { CourseWizard } from "./CourseWizard";
 import { useLocale } from "@/components/i18n/LocaleProvider";
@@ -39,6 +40,15 @@ function ImageSlot({ label, hint, value, onChange, aspect, outWidth, className }
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
+  // Mavjud rasmni qayta kesish (yangi fayl tanlamasdan) — ImageCropper'ni joriy rasm bilan ochadi
+  async function editCurrent() {
+    if (!value) return;
+    setBusy(true);
+    const f = await imageUrlToFile(value);
+    setBusy(false);
+    if (f) setCropFile(f);
+    else showToast(til === "ru" ? "Не удалось открыть изображение — загрузите заново" : "Rasmni ochib bo'lmadi — qayta yuklang", "error");
+  }
   async function upload(f: File) {
     setBusy(true);
     try {
@@ -72,9 +82,14 @@ function ImageSlot({ label, hint, value, onChange, aspect, outWidth, className }
             <button type="button" onClick={() => onChange(null)} aria-label={tr(til, MK.remove)} className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-black/60 text-white">
               <X size={15} />
             </button>
-            <button type="button" onClick={() => ref.current?.click()} className="absolute bottom-2 left-2 rounded-full bg-black/60 px-3 py-1.5 text-[12px] font-semibold text-white">
-              {tr(til, MK.replace)}
-            </button>
+            <div className="absolute bottom-2 left-2 flex gap-1.5">
+              <button type="button" disabled={busy} onClick={() => void editCurrent()} className="inline-flex items-center gap-1 rounded-full bg-black/60 px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-60">
+                <Crop size={12} /> {til === "ru" ? "Редактировать" : "Tahrirlash"}
+              </button>
+              <button type="button" onClick={() => ref.current?.click()} className="rounded-full bg-black/60 px-3 py-1.5 text-[12px] font-semibold text-white">
+                {tr(til, MK.replace)}
+              </button>
+            </div>
           </>
         ) : (
           <button type="button" onClick={() => ref.current?.click()} className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-3 text-center text-fg-3 transition hover:text-fg">

@@ -6,6 +6,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AlertCircle, AtSign, BellRing, Camera, Check, CheckCircle2, Copy, KeyRound, Mail, MailWarning, Mars, MessageCircle, ShieldCheck, Trash2, Undo2, UserRound, Venus, X } from "lucide-react";
 import { Avatar, Badge, Button, Spinner } from "@/components/ui";
 import { ImageCropper } from "@/components/kabinet/ImageCropper";
+import { imageUrlToFile } from "@/lib/image-edit";
+import { showToast } from "@/components/ui/toast";
 import { useUnsavedGuard } from "@/components/kabinet/useUnsavedGuard";
 import { levelHint, VisibilityChip } from "@/components/kabinet/VisibilityChip";
 import { GENDERS } from "@/lib/constants";
@@ -244,6 +246,21 @@ export function AccountForm({ initial, visibility = null }: { initial: AccountIn
             <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={uploading}>
               <Camera size={14} /> {tr(til, avatarUrl ? A.replacePhoto : A.uploadPhoto)}
             </Button>
+            {avatarUrl && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={uploading}
+                onClick={async () => {
+                  const file = await imageUrlToFile(avatarUrl);
+                  if (file) setCropFile(file);
+                  else showToast(til === "ru" ? "Не удалось открыть изображение — загрузите заново" : "Rasmni ochib bo'lmadi — qayta yuklang", "error");
+                }}
+              >
+                {til === "ru" ? "Редактировать" : "Tahrirlash"}
+              </Button>
+            )}
             {avatarUrl && (
               <Button type="button" variant="ghost" size="sm" onClick={() => setAvatarUrl("")} disabled={uploading} className="text-danger-text hover:bg-danger-soft hover:text-danger-text">
                 <Trash2 size={14} /> {tr(til, FORMA.delete)}

@@ -1857,3 +1857,12 @@ test("Hamjamiyat maqolalari: mehmon 401, foydalanuvchi o'zi e'lon qila olmaydi (
     await dbRun("DELETE FROM articles WHERE id = ?", [id]);
   }
 });
+
+test("Rasm tahrirlash proksi (/api/upload/rasm): mehmon 401, begona xost / rasm bo'lmagan fayl 404 (SSRF yo'q)", async () => {
+  const g = await fetch(`${BASE}/api/upload/rasm?url=${encodeURIComponent("https://example.com/a.jpg")}`);
+  assert.equal(g.status, 401, `mehmon → 401 (keldi: ${g.status})`);
+  for (const u of ["https://example.com/a.jpg", "http://169.254.169.254/latest/meta-data/x.png", "/uploads/fayl.mp4"]) {
+    const r = await req("cl", `/api/upload/rasm?url=${encodeURIComponent(u)}`);
+    assert.equal(r.status, 404, `${u} → 404 (keldi: ${r.status})`);
+  }
+});

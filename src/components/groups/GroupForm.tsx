@@ -7,6 +7,8 @@ import { Button } from "@/components/ui";
 import { Switch } from "@/components/specialists/Filters";
 import { SafeImage } from "@/components/specialists/SafeImage";
 import { ImageCropper } from "@/components/kabinet/ImageCropper";
+import { imageUrlToFile } from "@/lib/image-edit";
+import { showToast } from "@/components/ui/toast";
 import { UPLOAD_ACCEPT, uploadAttachment } from "@/components/chat/attachments";
 import { CATEGORIES_BY_GROUP, REGIONS } from "@/lib/constants";
 import { GROUP_COVER_ASPECT, GROUP_DESC_MAX, GROUP_NAME_MAX, GROUP_NAME_MIN, GROUP_RULES_MAX, GROUP_SLUG_MAX, GROUP_SLUG_MIN, GROUP_WELCOME_MAX } from "@/lib/groups/limits";
@@ -181,6 +183,18 @@ export function GroupForm({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
             <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className="text-[13px] font-semibold text-fg-2 underline-offset-2 hover:underline">
               {uploading ? "Yuklanmoqda…" : "Boshqa rasm"}
+            </button>
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={async () => {
+                const f = await imageUrlToFile(coverUrl);
+                if (f) setCropFile(f);
+                else showToast("Rasmni ochib bo'lmadi — qayta yuklang", "error");
+              }}
+              className="text-[13px] font-semibold text-fg-2 underline-offset-2 hover:underline"
+            >
+              Tahrirlash
             </button>
             <label className="flex min-w-[200px] flex-1 items-center gap-2 text-[12.5px] text-fg-3">
               Joylashuv
