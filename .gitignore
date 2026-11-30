@@ -26,3 +26,4 @@ public/uploads/*
 .DS_Store
 *.tsbuildinfo
 npm-debug.log*
+__pycache__/
