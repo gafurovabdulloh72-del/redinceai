@@ -23,7 +23,7 @@ function tag(t){
    <path d="M-150 -40 L150 -40 L150 90 L0 150 L-150 90Z" fill="${CORAL}" stroke="${INK}" stroke-width="7" stroke-linejoin="round"/>
    <circle cx="0" cy="-12" r="13" fill="${PAPER}" stroke="${INK}" stroke-width="5"/>
    <text x="0" y="62" font-size="58" font-weight="700" fill="#fff" text-anchor="middle">${C.price}</text>
-   ${stamp>0?`<g transform="translate(0,40) rotate(-12) scale(${lerp(2,1,eo(stamp))})" opacity="${cl(stamp*2)}"><rect x="-150" y="-50" width="300" height="90" rx="12" fill="none" stroke="${GREEN}" stroke-width="9"/>
+   ${stamp>0?`<g transform="translate(10,215) rotate(-10) scale(${lerp(2,1,eo(stamp))})" opacity="${cl(stamp*2)}"><rect x="-150" y="-50" width="300" height="90" rx="12" fill="none" stroke="${GREEN}" stroke-width="9"/>
     <text x="0" y="18" font-size="50" font-weight="700" fill="${GREEN}" text-anchor="middle">ADOLATLI</text></g>`:''}</g>`;
 }
 const GREEN='#2f8f5b';
