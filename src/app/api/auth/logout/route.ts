@@ -23,7 +23,20 @@ export const POST = handler(async (req) => {
  */
 export async function GET(req: NextRequest) {
   const next = safeInternalPath(req.nextUrl.searchParams.get("next"), req.nextUrl.origin);
-  const session = await getVerifiedSession().catch(() => null);
+  // Baza vaqtincha javob bermasa (Turso uzilishi) — cookie O'CHIRILMAYDI: amaldagi sessiya
+  // bir martalik tarmoq xatosi tufayli chiqib ketmasin. Sahifaga qaytarilmaydi (aylanib qolmasin) — kirish
+  // sahifasi ochiladi, cookie esa joyida: keyingi yangilashda foydalanuvchi kirgan holda qoladi.
+  let dbFailed = false;
+  const session = await getVerifiedSession().catch((e) => {
+    dbFailed = true;
+    console.error("[auth] logout GET: sessiyani tekshirib bo'lmadi", e);
+    return null;
+  });
+  if (dbFailed) {
+    const q = new URLSearchParams();
+    if (next && !next.startsWith("/auth/")) q.set("next", next);
+    return redirectTo(`/auth/kirish?${q.toString()}`);
+  }
   if (session) {
     const back = next && !next.startsWith("/auth/") && !next.startsWith("/api/") ? next : "/kabinet";
     return redirectTo(back);
