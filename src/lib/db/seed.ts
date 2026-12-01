@@ -252,10 +252,10 @@ async function main() {
   const adminPassword = process.env.ADMIN_PASSWORD;
   // Productionda ADMIN_PASSWORD bo'lmasa build TO'XTAMAYDI (avval to'xtar edi va sayt eski versiyada qolib ketdi):
   // admin tasodifiy (noma'lum) parol bilan yaratiladi; ADMIN_PASSWORD env berib qayta deploy qilinsa,
-  // scripts/db-prepare.mjs admin parolini shunga o'rnatadi.
+  // scripts/db-prepare.mjs mavjud admin parolini FAQAT ADMIN_PASSWORD_FORCE=1 bo'lsa almashtiradi (aks holda tegmaydi).
   const adminPasswordUsable = Boolean(adminPassword && adminPassword !== "admin12345");
   if (prod && !adminPasswordUsable) {
-    console.warn("! ADMIN_PASSWORD berilmagan yoki namunaviy — admin tasodifiy parol bilan yaratiladi (env berib qayta deploy qiling).");
+    console.warn("! ADMIN_PASSWORD berilmagan yoki namunaviy — admin tasodifiy parol bilan yaratiladi (ADMIN_PASSWORD + bir martalik ADMIN_PASSWORD_FORCE=1 berib qayta deploy qiling).");
   }
   // Demo hisoblar xaritani to'ldiradi; productionda DEMO_PASSWORD berilmasa parol tasodifiy (kirish mumkin emas)
   const demoPassword = process.env.DEMO_PASSWORD || (prod ? randomBytes(18).toString("base64url") : "demo12345");

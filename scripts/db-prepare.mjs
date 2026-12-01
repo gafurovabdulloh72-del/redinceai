@@ -109,8 +109,10 @@ try {
   console.warn("⚠ Pro narxini yangilab bo'lmadi:", e instanceof Error ? e.message : e);
 }
 
-// Admin hisobini tiklash: ADMIN_PASSWORD (kuchli) berilgan bo'lsa admin paroli har deployda shunga moslanadi.
-// Seed productionda ADMIN_PASSWORD'siz admin'ni tasodifiy parol bilan yaratadi — keyin env berib qayta deploy qilish kifoya.
+// Admin hisobi: ADMIN_PASSWORD (kuchli) berilgan bo'lsa admin hisobi YO'Q bo'lganda shu parol bilan yaratiladi.
+// MAVJUD admin paroliga TEGILMAYDI (2026-12-01): ilgari parol har deployda ADMIN_PASSWORD'ga qaytarilib, session_version
+// oshirilardi — admin parolni saytda tiklasa/o'zgartirsa, keyingi har deployda paroli eskisiga qaytib, hisobdan chiqib
+// ketardi. Majburiy qayta tiklash kerak bo'lsa (parol unutilgan va email ham yo'q) — bir martalik ADMIN_PASSWORD_FORCE=1.
 const adminPassword = process.env.ADMIN_PASSWORD;
 const adminEmail = (process.env.ADMIN_EMAIL || "admin@redince.uz").toLowerCase();
 if (adminPassword && adminPassword !== "admin12345" && adminPassword.length >= 10) {
@@ -118,14 +120,17 @@ if (adminPassword && adminPassword !== "admin12345" && adminPassword.length >= 1
   const found = await client.execute({ sql: "select id, password_hash from users where lower(email) = ? limit 1", args: [adminEmail] });
   const row = found.rows[0];
   if (row) {
+    const force = process.env.ADMIN_PASSWORD_FORCE === "1";
     const same = await bcrypt.compare(adminPassword, String(row.password_hash ?? ""));
-    if (!same) {
+    if (force && !same) {
       await client.execute({
-        sql: "update users set password_hash = ?, name = 'Kasb Egalari Admin', role = 'admin', is_banned = 0, session_version = coalesce(session_version, 1) + 1, password_changed_at = ? where id = ?",
+        sql: "update users set password_hash = ?, role = 'admin', is_banned = 0, session_version = coalesce(session_version, 1) + 1, password_changed_at = ? where id = ?",
         args: [hash, Date.now(), row.id],
       });
-      console.log(`✓ Admin paroli ADMIN_PASSWORD bo'yicha yangilandi (${adminEmail})`);
+      console.log(`✓ Admin paroli ADMIN_PASSWORD bo'yicha MAJBURIY yangilandi (${adminEmail}) — ADMIN_PASSWORD_FORCE'ni olib tashlang`);
     } else {
+      // Faqat rol/blok tiklanadi (kirish yo'qolmasin) — parol va sessiyalar o'zgarmaydi
+      await client.execute({ sql: "update users set role = 'admin', is_banned = 0 where id = ? and (role <> 'admin' or is_banned = 1)", args: [row.id] });
       console.log(`✓ Admin hisobi joyida (${adminEmail})`);
     }
   } else {
@@ -136,5 +141,5 @@ if (adminPassword && adminPassword !== "admin12345" && adminPassword.length >= 1
     console.log(`✓ Admin hisobi yaratildi (${adminEmail})`);
   }
 } else if (process.env.VERCEL || process.env.RAILWAY_ENVIRONMENT) {
-  console.warn("! ADMIN_PASSWORD (kamida 10 belgi) berilmagan — admin paneliga kirish uchun Vercel env'da ADMIN_PASSWORD qo'shib qayta deploy qiling.");
+  console.warn("! ADMIN_PASSWORD (kamida 10 belgi) berilmagan — admin hisobi bo'lmasa shu bilan yaratiladi.");
 }
