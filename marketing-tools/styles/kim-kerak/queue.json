@@ -47,6 +47,10 @@
   "pov-ertaga": {
    "at": "2026-11-30T19:44+05:00",
    "res": "publish {'id': '17890659327691304'}"
+  },
+  "kb-logo": {
+   "at": "2026-12-01T19:44+05:00",
+   "res": "publish {'id': '17885360520629993'}"
   }
  },
  "tg": {
@@ -57,7 +61,8 @@
   "pov-narx": 293,
   "dokon": 294,
   "youtube": 295,
-  "pov-ertaga": 297
+  "pov-ertaga": 297,
+  "kb-logo": 298
  },
  "paused": [
   "oquv",
