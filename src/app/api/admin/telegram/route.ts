@@ -1,6 +1,6 @@
 import { handler, ok, requireSession, ApiError } from "@/lib/api";
-import { SITE_URL } from "@/lib/site-url";
-import { isTelegramEnabled, telegramApi, telegramBotUsername, telegramWebhookSecret } from "@/lib/telegram";
+import { expectedWebhookUrl, setBotWebhook } from "@/lib/telegram-bot/webhook-health";
+import { isTelegramEnabled, telegramApi, telegramBotUsername } from "@/lib/telegram";
 import { audit } from "@/lib/security/audit";
 import { setupBotProfile } from "@/lib/telegram-bot/ui";
 import { sendAdminDailyReport } from "@/lib/telegram-bot/admin";
@@ -31,12 +31,6 @@ interface TgWebhookInfo {
   last_error_date?: number;
 }
 
-/** Webhook qabul qiladigan update turlari — o'zgarsa admin panelda «Webhookni yangilash» bosilishi shart */
-const WEBHOOK_UPDATES = ["message", "callback_query", "pre_checkout_query", "inline_query", "my_chat_member"];
-
-function expectedWebhookUrl(): string {
-  return `${SITE_URL.replace(/\/$/, "")}/api/telegram/webhook`;
-}
 
 async function status() {
   const tokenSet = isTelegramEnabled();
@@ -79,14 +73,7 @@ export const POST = handler(async (req) => {
   if (url.startsWith("http://") && process.env.NODE_ENV === "production") {
     throw new ApiError(500, "Sayt manzili aniqlanmadi (NEXT_PUBLIC_SITE_URL) — webhook faqat https manzilga o'rnatiladi");
   }
-  const res = await telegramApi("setWebhook", {
-    url,
-    secret_token: telegramWebhookSecret(),
-    // callback_query — inline tugmalar; pre_checkout_query — Telegram ichidagi to'lov;
-    // my_chat_member — foydalanuvchi botni blokladi/blokdan chiqardi (bloklagan chatga ommaviy xabar yuborilmaydi)
-    allowed_updates: WEBHOOK_UPDATES,
-  });
-  if (!res) throw new ApiError(502, "Telegram API'ga ulanib bo'lmadi — birozdan so'ng qayta urinib ko'ring");
+  const res = await setBotWebhook();
   if (!res.ok) throw new ApiError(502, `Telegram rad etdi: ${res.description ?? "noma'lum xato"}`);
   await audit(session.sub, "admin_settings", { meta: { action: "telegram_webhook_set", url } }, req);
   return ok(await status());

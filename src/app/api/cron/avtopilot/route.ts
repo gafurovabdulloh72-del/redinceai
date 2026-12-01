@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { runAutopilot } from "@/lib/ai/autopilot";
+import { ensureBotWebhook } from "@/lib/telegram-bot/webhook-health";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -21,8 +22,10 @@ function authorized(req: Request): boolean {
 async function run(req: Request) {
   const headers = { "Cache-Control": "no-store" };
   if (!authorized(req)) return Response.json({ ok: false, error: "Ruxsat yo'q" }, { status: 401, headers });
+  // Bot webhook'i jim o'chib qolmasin — har 20 daqiqada tekshiriladi va kerak bo'lsa tiklanadi
+  const webhook = await ensureBotWebhook();
   const result = await runAutopilot();
-  return Response.json({ ok: true, data: result }, { headers });
+  return Response.json({ ok: true, data: { ...result, webhook } }, { headers });
 }
 
 export const GET = run;

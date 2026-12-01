@@ -113,7 +113,7 @@ test("Himoyalangan video: yo'q dars/efir → 404, tokensiz stream → 403", asyn
   assert.equal((await get("/api/live/yoq-efir-prod-check/video/stream")).status, 403);
 });
 
-test("Honeypot: /.env soxta javob beradi (haqiqiy sir yo'q), real 404 tuzoq emas", async () => {
+test("Honeypot: /.env soxta javob beradi (haqiqiy sir yo'q), real 404 tuzoq emas", { skip: SELF ? false : "PROD_CHECK_TOKEN yo'q — tuzoq adminlarga ogohlantirish yubormasin" }, async () => {
   const env = await get("/.env");
   // Soxta .env 200 (tuzoq) yoki 404 — lekin HAQIQIY sir nomi hech qachon chiqmasligi kerak
   if (env.status === 200) {
@@ -123,7 +123,7 @@ test("Honeypot: /.env soxta javob beradi (haqiqiy sir yo'q), real 404 tuzoq emas
   assert.equal((await get("/bunaqa-yoq-sahifa-404-check")).status, 404, "oddiy yo'q sahifa 404 (tuzoq emas)");
 });
 
-test("Path traversal: /uploads/../.env → 404 (yoki tuzoqning SOXTA javobi)", async () => {
+test("Path traversal: /uploads/../.env → 404 (yoki tuzoqning SOXTA javobi)", { skip: SELF ? false : "PROD_CHECK_TOKEN yo'q — tuzoq adminlarga ogohlantirish yubormasin" }, async () => {
   // fetch `..` bo'laklarini o'zi yechadi: "/uploads/../.env" serverga "/.env" bo'lib boradi — u esa 2026-11-06 dan beri
   // TUZOQ (honeypot) va ataylab 200 + soxta fayl qaytaradi. Shuning uchun 200 faqat javob soxta ekani isbotlansa qabul
   // qilinadi (canary kalit bor, haqiqiy sir nomi yo'q); aks holda — haqiqiy sizib chiqish, test yiqiladi.

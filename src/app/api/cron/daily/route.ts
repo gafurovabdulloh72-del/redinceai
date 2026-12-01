@@ -115,6 +115,7 @@ export async function GET(req: Request) {
     launchGifts: 0,
     contactReviewAsks: 0,
     autopilot: null as Record<string, number> | null,
+    botWebhook: "" as string,
     dmResponse: null as { updated: number; withData: number } | null,
     vacancyImported: 0,
     vacancyImportPurged: 0,
@@ -323,6 +324,14 @@ export async function GET(req: Request) {
     if (r.ran) counts.autopilot = r.counts;
   } catch (e) {
     counts.errors.push(`avtopilot: ${e instanceof Error ? e.message : String(e)}`);
+  }
+
+  // (y) Bot webhook'i — o'chib qolsa tiklanadi (asosiysi har 20 daqiqa avtopilot cron'ida; lib/telegram-bot/webhook-health.ts)
+  try {
+    const { ensureBotWebhook } = await import("@/lib/telegram-bot/webhook-health");
+    counts.botWebhook = await ensureBotWebhook();
+  } catch (e) {
+    counts.errors.push(`botWebhook: ${e instanceof Error ? e.message : String(e)}`);
   }
 
   // (v) DM javob tezligi: so'nggi 30 kundagi birinchi javob medianasi → specialists.dm_response_minutes (lib/response-time.ts)
