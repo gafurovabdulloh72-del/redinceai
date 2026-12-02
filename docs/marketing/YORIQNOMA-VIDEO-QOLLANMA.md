@@ -398,7 +398,7 @@ python3 postvid.py final-tasdiq.mp4 cover-tasdiq.jpg cap12.txt "Kabinetni ochish
 
 ## 15. Mavjud yo'riqnomalar
 
-Kanalda 17 tadan ortiq video bor (`index.txt`):
+Kanalda 19 ta video bor (`index.txt`), alohida tariflar va FAQ postlari ham bor:
 - profil;
 - Telegramni ulash;
 - tasdiqlangan profil;
@@ -413,8 +413,8 @@ Kanalda 17 tadan ortiq video bor (`index.txt`):
 - vakansiya;
 - kontakt rejimi;
 - yopiq profil;
-- 2FA;
-- mentorlik.
+- ikki bosqichli himoya (2FA);
+- ustoz bo'lish (mentorlik).
 
 Har birining ssenariysi `t-*.json` da, sarlavhasi `cf-*.json` da. Yangi videoga ularni namuna sifatida oling.
 
