@@ -1,5 +1,7 @@
 # Yo'riqnoma videolari (Screen Studio uslubi)
 
+To'liq qo'llanma: `docs/marketing/YORIQNOMA-VIDEO-QOLLANMA.md`. 9:16 nusxa: `python3 to916.py final.mp4 "Sarlavha" out.mp4`.
+
 Saytning haqiqiy kodi lokal prod build'da ishga tushiriladi (`npm start`), Playwright harakatlarni
 kadrma-kadr yozadi, keyin kompozitor brauzer oynasi, kursor, kamera yaqinlashuvi va pastki yozuvni qo'shadi.
 
