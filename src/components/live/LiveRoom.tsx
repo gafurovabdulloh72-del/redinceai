@@ -285,6 +285,8 @@ function Stage({ conn, streamId, flash, peak, qualityPref, setQualityPref, onLea
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled } = useLocalParticipant();
   const perms = useLocalParticipantPermissions();
   const canPublish = Boolean(perms?.canPublish);
+  // Kamera ruxsati: manbalar ro'yxati bo'sh — hammasi; aks holda CAMERA (=1) bo'lishi kerak (boshlovchi «faqat ovoz» bergan bo'lishi mumkin)
+  const canVideo = canPublish && sourceAllowed(perms?.canPublishSources, CAMERA_SOURCE);
   const everyone = useParticipants();
   const { attributes: myAttrs } = useParticipantAttributes({ participant: localParticipant });
   const handUp = myAttrs?.hand === "1";
@@ -319,6 +321,8 @@ function Stage({ conn, streamId, flash, peak, qualityPref, setQualityPref, onLea
   }, [qualityPref, tracks]);
   const listRef = useRef<HTMLUListElement>(null);
   const wasStage = useRef(canPublish);
+  const wasVideo = useRef(canVideo);
+  const [invite, setInvite] = useState<null | { video: boolean }>(null);
   const canShare = typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function";
   const { items: reactions, react } = useLiveReactions();
   const caps = useLiveCaptions({ streamId, speak: canPublish, startedAt: conn.startedAt });
@@ -389,12 +393,32 @@ function Stage({ conn, streamId, flash, peak, qualityPref, setQualityPref, onLea
   }, [chatMessages.length, history.length, panel]);
   // Sahnaga chiqarilganda / tushirilganda xabar
   useEffect(() => {
-    if (!conn.host && canPublish !== wasStage.current) {
-      flash(canPublish ? "Boshlovchi sizga gapirishga ruxsat berdi — mikrofonni yoqing" : "Sahnadan tushirildingiz");
-      if (!canPublish) void localParticipant.setAttributes({ hand: "" }).catch(() => undefined);
+    if (!conn.moderator) {
+      if (canPublish && !wasStage.current) setInvite({ video: canVideo });
+      else if (canPublish && canVideo && !wasVideo.current) setInvite({ video: true });
+      else if (canPublish && !canVideo && wasVideo.current) {
+        setInvite(null);
+        flash("Boshlovchi videoni o'chirdi — faqat ovoz bilan gapirasiz");
+      } else if (!canPublish && wasStage.current) {
+        setInvite(null);
+        flash("Sahnadan tushirildingiz");
+        void localParticipant.setAttributes({ hand: "" }).catch(() => undefined);
+      }
     }
     wasStage.current = canPublish;
-  }, [canPublish, conn.host, localParticipant, flash]);
+    wasVideo.current = canVideo;
+  }, [canPublish, canVideo, conn.moderator, localParticipant, flash]);
+
+  /** Taklifni qabul qilish: bosish (foydalanuvchi harakati) brauzer ruxsat oynasini ochadi */
+  async function acceptInvite(withCam: boolean) {
+    setInvite(null);
+    try {
+      await localParticipant.setMicrophoneEnabled(true);
+      if (withCam) await localParticipant.setCameraEnabled(true);
+    } catch {
+      flash("Ruxsat berilmadi — brauzer sozlamalarida mikrofon/kamerani yoqing");
+    }
+  }
   useEffect(() => {
     if (!canPublish) return;
     let alive = true;
@@ -483,6 +507,28 @@ function Stage({ conn, streamId, flash, peak, qualityPref, setQualityPref, onLea
 
   return (
     <div className="absolute inset-0 flex flex-col">
+      {invite && (
+        <div className="absolute inset-0 z-30 grid place-items-center bg-black/55 p-4" role="dialog" aria-modal="true" aria-labelledby="stage-invite-title">
+          <div className="w-full max-w-[340px] animate-pop rounded-2xl bg-[#1c1c1f] p-5 text-center shadow-[var(--shadow-3)]">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-accent text-white">{invite.video ? <Video size={22} /> : <Mic size={22} />}</span>
+            <h2 id="stage-invite-title" className="mt-3 text-[16px] font-bold">Sizni sahnaga taklif qilishdi</h2>
+            <p className="mt-1 text-[13px] text-white/65">{invite.video ? "Boshlovchi sizga gapirish va kamerani yoqishga ruxsat berdi." : "Boshlovchi sizga gapirishga ruxsat berdi."} Hamma sizni eshitadi{invite.video ? " va ko'radi" : ""}.</p>
+            <div className="mt-4 grid gap-2">
+              {invite.video && (
+                <button type="button" onClick={() => void acceptInvite(true)} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-accent text-[14px] font-bold text-white">
+                  <Video size={17} /> Kamera va mikrofonni yoqish
+                </button>
+              )}
+              <button type="button" onClick={() => void acceptInvite(false)} className={cn("inline-flex h-11 items-center justify-center gap-2 rounded-xl text-[14px] font-bold", invite.video ? "bg-white/10" : "bg-accent text-white")}>
+                <Mic size={17} /> {invite.video ? "Faqat mikrofon" : "Mikrofonni yoqish"}
+              </button>
+              <button type="button" onClick={() => setInvite(null)} className="h-10 rounded-xl text-[13px] font-semibold text-white/60 hover:text-white">
+                Keyinroq
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Yuqori panel */}
       <header className="flex items-center gap-2 px-3 pb-2 pt-[max(0.6rem,env(safe-area-inset-top))]">
         <span className="inline-flex items-center gap-1.5 rounded-md bg-danger px-2 py-1 text-[11px] font-bold uppercase tracking-wider">
@@ -628,20 +674,20 @@ function Stage({ conn, streamId, flash, peak, qualityPref, setQualityPref, onLea
             <Btn label={isMicrophoneEnabled ? "O'chirish" : "Mikrofon"} on={isMicrophoneEnabled} off={!isMicrophoneEnabled} onClick={() => toggle(isMicrophoneEnabled, (v) => localParticipant.setMicrophoneEnabled(v))}>
               {isMicrophoneEnabled ? <Mic size={20} /> : <MicOff size={20} />}
             </Btn>
-            <Btn label="Kamera" on={isCameraEnabled} off={!isCameraEnabled} onClick={() => toggle(isCameraEnabled, (v) => localParticipant.setCameraEnabled(v))}>
+            {canVideo && <Btn label="Kamera" on={isCameraEnabled} off={!isCameraEnabled} onClick={() => toggle(isCameraEnabled, (v) => localParticipant.setCameraEnabled(v))}>
               {isCameraEnabled ? <Video size={20} /> : <VideoOff size={20} />}
-            </Btn>
-            {cams > 1 && isCameraEnabled && (
+            </Btn>}
+            {canVideo && cams > 1 && isCameraEnabled && (
               <Btn label="Almashtirish" onClick={() => void flip()}>
                 <SwitchCamera size={20} />
               </Btn>
             )}
-            {canShare && (
+            {canShare && canVideo && (
               <Btn label="Ekran" on={isScreenShareEnabled} accent={isScreenShareEnabled} onClick={() => toggle(isScreenShareEnabled, (v) => localParticipant.setScreenShareEnabled(v))}>
                 {isScreenShareEnabled ? <Presentation size={20} /> : <MonitorUp size={20} />}
               </Btn>
             )}
-            {bg.supported && (
+            {bg.supported && canVideo && (
               <div className="relative">
                 {bgMenu && <BgMenu mode={bg.mode} busy={bg.busy} onPick={(m) => void bg.apply(m)} onClose={() => setBgMenu(false)} />}
                 <Btn label="Fon" on={bg.mode !== "off"} onClick={() => setBgMenu((o) => !o)}>
@@ -708,14 +754,17 @@ function PersonRow({ p, hostId, iAmHost, canAssignCohost, isCohost, onCohost, st
   const [busy, setBusy] = useState(false);
   const isHost = p.identity === hostId;
   const onStage = Boolean(p.permissions?.canPublish);
+  const camOk = onStage && sourceAllowed(p.permissions?.canPublishSources, CAMERA_SOURCE);
   const hand = attributes?.hand === "1";
 
-  async function act(action: "kick" | "allow" | "revoke" | "mute") {
+  async function act(action: "kick" | "allow" | "allow_video" | "revoke" | "mute") {
     setBusy(true);
     try {
       const r = await fetch(`/api/live/${streamId}/participants`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ identity: p.identity, action, trackSid: action === "mute" ? p.getTrackPublication(Track.Source.Microphone)?.trackSid : undefined }) });
       if (!r.ok) throw new Error(((await r.json()) as { error?: string }).error || "Xatolik");
       if (action === "kick") flash(`${nameOf(p)} efirdan chiqarildi`);
+      else if (action === "allow_video") flash(`${nameOf(p)}: ovoz va video ruxsati berildi`);
+      else if (action === "allow") flash(onStage ? `${nameOf(p)}: video o'chirildi, faqat ovoz` : `${nameOf(p)}: gapirishga ruxsat berildi`);
     } catch (e) {
       flash(e instanceof Error ? e.message : "Xatolik");
     } finally {
@@ -724,23 +773,32 @@ function PersonRow({ p, hostId, iAmHost, canAssignCohost, isCohost, onCohost, st
   }
 
   return (
-    <li className="flex items-center gap-2.5 px-3 py-2.5">
+    <li className="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3 py-2.5">
       <Initial name={nameOf(p)} size={34} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[13.5px] font-semibold">{nameOf(p)}{p.isLocal ? " (siz)" : ""}</p>
-        <p className="text-[11.5px] text-white/50">{isHost ? "Boshlovchi" : isCohost ? "Hammuallif" : onStage ? "Sahnada" : "Tomoshabin"}</p>
+        <p className="text-[11.5px] text-white/50">{isHost ? "Boshlovchi" : isCohost ? "Hammuallif" : onStage ? (camOk ? "Sahnada · ovoz + video" : "Sahnada · faqat ovoz") : "Tomoshabin"}</p>
       </div>
       {hand && <Hand size={16} className="text-[#ffcf40]" aria-label="Qo'l ko'tardi" />}
       {onStage ? (p.isMicrophoneEnabled ? <Mic size={14} className="text-white/60" /> : <MicOff size={14} className="text-danger" />) : null}
       {iAmHost && !isHost && !p.isLocal && (
-        <div className="flex gap-1">
+        <div className="flex basis-full flex-wrap justify-end gap-1 pl-[44px]">
           {canAssignCohost && <CohostToggle streamId={streamId} userId={p.identity} on={isCohost} flash={flash} onToggle={onCohost} />}
           {onStage && p.isMicrophoneEnabled && (
             <button type="button" disabled={busy} onClick={() => void act("mute")} aria-label="Mikrofonni o'chirish" title="Mikrofonni o'chirish" className="grid h-8 w-8 place-items-center rounded-lg bg-white/10 hover:bg-white/20">
               <MicOff size={14} />
             </button>
           )}
-          <button type="button" disabled={busy} onClick={() => void act(onStage ? "revoke" : "allow")} className={cn("h-8 rounded-lg px-2.5 text-[12px] font-semibold", onStage ? "bg-white/10" : hand ? "bg-accent text-white" : "bg-white/10")}>
+          {onStage ? (
+            <button type="button" disabled={busy} onClick={() => void act(camOk ? "allow" : "allow_video")} aria-label={camOk ? "Video ruxsatini olish" : "Videoga ruxsat berish"} title={camOk ? "Video ruxsatini olish (faqat ovoz qoladi)" : "Kamerani yoqishga ruxsat berish"} className={cn("grid h-8 w-8 place-items-center rounded-lg", camOk ? "bg-white text-black" : "bg-white/10 hover:bg-white/20")}>
+              {camOk ? <Video size={14} /> : <VideoOff size={14} />}
+            </button>
+          ) : (
+            <button type="button" disabled={busy} onClick={() => void act("allow_video")} aria-label="Ovoz va video bilan sahnaga chiqarish" title="Ovoz + video: gapirish va kamerani yoqishga ruxsat" className="grid h-8 w-8 place-items-center rounded-lg bg-white/10 hover:bg-white/20">
+              <Video size={14} />
+            </button>
+          )}
+          <button type="button" disabled={busy} onClick={() => void act(onStage ? "revoke" : "allow")} title={onStage ? "Sahnadan tushirish" : "Faqat ovoz bilan gapirishga ruxsat"} className={cn("h-8 rounded-lg px-2.5 text-[12px] font-semibold", onStage ? "bg-white/10" : hand ? "bg-accent text-white" : "bg-white/10")}>
             {onStage ? "Tushirish" : "Gapirsin"}
           </button>
           <button type="button" disabled={busy} onClick={() => void act("kick")} aria-label="Efirdan chiqarish" title="Efirdan chiqarish" className="grid h-8 w-8 place-items-center rounded-lg bg-white/10 text-danger hover:bg-danger hover:text-white">
@@ -750,6 +808,13 @@ function PersonRow({ p, hostId, iAmHost, canAssignCohost, isCohost, onCohost, st
       )}
     </li>
   );
+}
+
+/** LiveKit TrackSource.CAMERA (protokol enum qiymati) */
+const CAMERA_SOURCE = 1;
+/** Manba ruxsat etilganmi: ro'yxat bo'sh/yo'q — hamma manba ochiq */
+function sourceAllowed(list: readonly number[] | undefined, src: number): boolean {
+  return !list || list.length === 0 || list.includes(src);
 }
 
 function Btn({ label, onClick, children, on, off, accent, badge }: { label: string; onClick: () => void; children: React.ReactNode; on?: boolean; off?: boolean; accent?: boolean; badge?: number }) {

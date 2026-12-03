@@ -21,10 +21,10 @@ export const POST = handler(async (req, ctx: { params: Promise<{ id: string }> }
   await enforceLimit("liveGate", session.sub);
   const { id } = await ctx.params;
   const input = await parseBody(req, bodySchema).catch(() => ({ passcode: undefined }));
-  const { stream, host, staged, moderator, gate, room, breakout } = await liveAccess(id, { id: session.sub, role: session.role }, { passcode: input.passcode, enroll: true });
+  const { stream, host, staged, stageVideo, moderator, gate, room, breakout } = await liveAccess(id, { id: session.sub, role: session.role }, { passcode: input.passcode, enroll: true });
   if (gate !== "open") return ok({ gate, title: stream.title });
   void touchAttendance(id, session.sub).catch(() => undefined);
-  const token = await mintCallToken({ identity: session.sub, name: session.name ?? "Mehmon", room, publish: moderator || staged, live: true });
+  const token = await mintCallToken({ identity: session.sub, name: session.name ?? "Mehmon", room, publish: moderator || staged, live: true, video: moderator || stageVideo });
   return ok({
     gate: "open" as const,
     url: LIVEKIT_WS_URL,

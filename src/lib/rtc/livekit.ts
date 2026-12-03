@@ -38,6 +38,8 @@ type VideoGrant = {
   canPublishData: boolean;
   /** Jonli efir: tomoshabin o'z atributini («qo'l ko'tardi») yangilay oladi */
   canUpdateOwnMetadata?: boolean;
+  /** Ruxsat etilgan manbalar (bo'sh/yo'q — hammasi) */
+  canPublishSources?: string[];
 };
 
 /**
@@ -45,9 +47,9 @@ type VideoGrant = {
  * `identity` — foydalanuvchi id (xonada noyob), `name` — ko'rinadigan ism, `room` — xona nomi.
  * Huquqlar: xonaga qo'shilish + ovoz/video chiqarish + obuna + data (chat/reaksiya).
  */
-export async function mintCallToken(opts: { identity: string; name: string; room: string; /** false = faqat tomosha (jonli efir tomoshabini) */ publish?: boolean; /** jonli efir: atribut (qo'l ko'tarish) huquqi */ live?: boolean }): Promise<string> {
+export async function mintCallToken(opts: { identity: string; name: string; room: string; /** false = faqat tomosha (jonli efir tomoshabini) */ publish?: boolean; /** jonli efir: atribut (qo'l ko'tarish) huquqi */ live?: boolean; /** sahnadagi tomoshabin: false — faqat mikrofon */ video?: boolean }): Promise<string> {
   if (!API_KEY || !API_SECRET) throw new Error("LIVEKIT_API_KEY/SECRET sozlanmagan");
-  const grant: VideoGrant = { room: opts.room, roomJoin: true, canPublish: opts.publish !== false, canSubscribe: true, canPublishData: true, ...(opts.live ? { canUpdateOwnMetadata: true } : {}) };
+  const grant: VideoGrant = { room: opts.room, roomJoin: true, canPublish: opts.publish !== false, canSubscribe: true, canPublishData: true, ...(opts.live ? { canUpdateOwnMetadata: true } : {}), ...(opts.video === false ? { canPublishSources: ["microphone"] } : {}) };
   const secret = new TextEncoder().encode(API_SECRET);
   // LiveKit token: iss = API_KEY, sub = identity, video = grant. jti noyob bo'lishi tavsiya etiladi.
   return new SignJWT({ video: grant, name: opts.name, metadata: "" })
@@ -117,9 +119,15 @@ export async function muteTrack(room: string, identity: string, trackSid: string
 
 export const removeParticipant = (room: string, identity: string) => roomAdmin(room, "RemoveParticipant", { identity }).then(() => undefined);
 export const closeRoom = (room: string) => roomAdmin(room, "DeleteRoom", {}).then(() => undefined);
-/** Sahnaga chiqarish (mikrofon/kamera huquqi) yoki tushirish; `stage` atributi ro'yxatda ko'rsatish uchun */
-export const setStage = (room: string, identity: string, on: boolean) =>
-  roomAdmin(room, "UpdateParticipant", { identity, permission: { can_subscribe: true, can_publish: on, can_publish_data: true }, attributes: { stage: on ? "1" : "", hand: "" } }).then(() => undefined);
+/** Sahna manbalari: faqat ovoz yoki ovoz + kamera + ekran ulashish (LiveKit TrackSource nomlari) */
+const STAGE_SOURCES = { audio: ["MICROPHONE"], video: ["MICROPHONE", "CAMERA", "SCREEN_SHARE", "SCREEN_SHARE_AUDIO"] } as const;
+/** Sahnaga chiqarish (mikrofon, `video` bo'lsa kamera ham) yoki tushirish; `stage` atributi ro'yxatda ko'rsatish uchun */
+export const setStage = (room: string, identity: string, on: boolean, video = true) =>
+  roomAdmin(room, "UpdateParticipant", {
+    identity,
+    permission: { can_subscribe: true, can_publish: on, can_publish_data: true, can_publish_sources: on ? STAGE_SOURCES[video ? "video" : "audio"] : [], can_update_metadata: true },
+    attributes: { stage: on ? (video ? "video" : "audio") : "", hand: "" },
+  }).then(() => undefined);
 
 /**
  * Efir yozuvi: LiveKit Egress (RoomComposite, MP4) → bizning R2 bucket'ga. R2 sozlanmagan bo'lsa chaqirilmaydi.

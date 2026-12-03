@@ -100,7 +100,7 @@ export async function hostedStream(streamId: string, actor: Viewer): Promise<Liv
 }
 
 /** Boshlovchi va hammuallif amallari: chiqarish (qayta kira olmaydi) · sahnaga ruxsat · ruxsatni olish · mikrofon */
-export async function moderateParticipant(streamId: string, actor: Viewer, identity: string, action: "kick" | "allow" | "revoke" | "mute", trackSid?: string): Promise<void> {
+export async function moderateParticipant(streamId: string, actor: Viewer, identity: string, action: "kick" | "allow" | "allow_video" | "revoke" | "mute", trackSid?: string): Promise<void> {
   const { moderatedStream } = await import("@/lib/live/zoom");
   const s = await moderatedStream(streamId, actor);
   if (identity === s.hostId) throw new ApiError(400, "Boshlovchini chiqarib bo'lmaydi");
@@ -114,10 +114,12 @@ export async function moderateParticipant(streamId: string, actor: Viewer, ident
     await db.insert(liveBans).values({ streamId, userId: identity }).onConflictDoNothing();
     await removeParticipant(s.room, identity).catch((e) => console.error("[live:kick]", e));
   } else {
-    const on = action === "allow";
-    if (on) await db.insert(liveStage).values({ streamId, userId: identity }).onConflictDoNothing();
+    // allow — faqat ovoz, allow_video — ovoz + kamera (sahnadagi odamga ham: video ruxsatini berish/olish)
+    const on = action !== "revoke";
+    const video = action === "allow_video";
+    if (on) await db.insert(liveStage).values({ streamId, userId: identity, video }).onConflictDoUpdate({ target: [liveStage.streamId, liveStage.userId], set: { video } });
     else await db.delete(liveStage).where(and(eq(liveStage.streamId, streamId), eq(liveStage.userId, identity)));
-    await setStage(s.room, identity, on);
+    await setStage(s.room, identity, on, video);
   }
 }
 
@@ -136,7 +138,7 @@ export async function liveAccess(
   streamId: string,
   v: Viewer,
   opts: { passcode?: string; enroll?: boolean } = {},
-): Promise<{ stream: LiveStream; host: boolean; group: Group; staged: boolean; moderator: boolean; gate: "open" | "code" | "waiting" | "denied"; room: string; breakout: string | null }> {
+): Promise<{ stream: LiveStream; host: boolean; group: Group; staged: boolean; stageVideo: boolean; moderator: boolean; gate: "open" | "code" | "waiting" | "denied"; room: string; breakout: string | null }> {
   const stream = await db.query.liveStreams.findFirst({ where: eq(liveStreams.id, streamId) });
   if (!stream || stream.status !== "live" || stream.startedAt.getTime() < Date.now() - LIVE_MAX_MS) throw new ApiError(404, "Efir tugagan");
   const group = await db.query.groups.findFirst({ where: eq(groups.id, stream.groupId) });
@@ -151,7 +153,9 @@ export async function liveAccess(
     const ban = await db.query.liveBans.findFirst({ where: and(eq(liveBans.streamId, streamId), eq(liveBans.userId, v.id)) });
     if (ban) throw new ApiError(403, "Boshlovchi sizni bu efirdan chiqargan");
   }
-  const staged = host ? false : Boolean(await db.query.liveStage.findFirst({ where: and(eq(liveStage.streamId, streamId), eq(liveStage.userId, v.id)) }));
+  const stageRow = host ? undefined : await db.query.liveStage.findFirst({ where: and(eq(liveStage.streamId, streamId), eq(liveStage.userId, v.id)) });
+  const staged = Boolean(stageRow);
+  const stageVideo = stageRow?.video ?? true;
   const { canModerate, entryGate, roomFor } = await import("@/lib/live/zoom");
   const moderator = host || (await canModerate(stream, v));
   const { gate } = await entryGate(stream, v, opts.passcode, opts.enroll === true);
@@ -161,7 +165,7 @@ export async function liveAccess(
     throw new ApiError(403, gate === "code" ? "Efir kodi kerak" : "Kutish xonasidasiz — boshlovchi ruxsatini kuting");
   }
   const { room, breakout } = gate === "open" ? await roomFor(stream, v.id) : { room: stream.room, breakout: null };
-  return { stream, host, group, staged, moderator, gate, room, breakout };
+  return { stream, host, group, staged, stageVideo, moderator, gate, room, breakout };
 }
 
 /**

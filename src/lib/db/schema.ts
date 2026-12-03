@@ -3024,6 +3024,8 @@ export const liveStage = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    /** Kamera/ekran ulashishga ham ruxsat (false — faqat mikrofon) */
+    video: integer("video", { mode: "boolean" }).notNull().default(true),
   },
   (t) => [uniqueIndex("live_stage_pair_idx").on(t.streamId, t.userId)],
 );
