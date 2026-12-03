@@ -18,7 +18,7 @@ import {
   useTracks,
   type TrackReferenceOrPlaceholder,
 } from "@livekit/components-react";
-import { ConnectionQuality, ConnectionState, DisconnectReason, RemoteTrackPublication, Room, RoomOptions, Track, VideoPresets, VideoQuality, type Participant } from "livekit-client";
+import { ConnectionQuality, ConnectionState, DisconnectReason, RemoteTrackPublication, Room, RoomOptions, ScreenSharePresets, Track, VideoPreset, VideoPresets, VideoQuality, type Participant } from "livekit-client";
 import { Circle, Gauge, Hand, HelpCircle, Link2, Loader2, Signal, SignalLow, MessageSquare, Mic, MicOff, MonitorUp, PhoneOff, Pencil, Send, Sparkles, SwitchCamera, SlidersHorizontal, UserX, Users, Video, VideoOff, X, Presentation } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useScrollLock } from "@/components/motion/useScrollLock";
@@ -55,8 +55,11 @@ type HostTab = "navbat" | "xonalar" | "davomat" | "kirish";
 type Devices = { video: boolean; audio: boolean; videoId?: string; audioId?: string };
 
 /**
- * Sifat: kuchli kompyuterda 1080p/30 (4.5 Mbit/s) + simulcast (720p/360p); telefon va kuchsiz qurilmada 720p/30 (2.2 Mbit/s) + 360p —
- * kodlash CPU'ni bo'g'ib uzilishga olib kelmasin. Ekran ulashish 5 Mbit/s. Ovoz DTX. Tomoshabinda adaptiveStream — ko'rinmagan/kichik katak trafik yemaydi.
+ * Sifat (2026-12-03, efirda qotish/ovoz uzilishi shikoyatidan keyin): boshlovchining YUKLASH tezligi hammaning tajribasini
+ * belgilaydi — ilgari 1080p/4.5 Mbit + ekran 5 Mbit (jami ~10 Mbit yuklash) uy internetida tiqilib, kadr qotib, ovoz
+ * uzilardi. Endi kamera 720p/30 (kompyuter 1.7 Mbit, telefon 1.2 Mbit) + simulcast 360p/180p (kuchsiz tomoshabin pastki
+ * qatlamni oladi), ekran 1080p/15 (2.5 Mbit) + 720p qatlam. DTX O'CHIQ — sukutda paketlarni to'xtatib, so'z boshlarini
+ * kesardi. Tomoshabinda adaptiveStream, dynacast — hech kim ko'rmayotgan qatlam kodlanmaydi.
  */
 /**
  * Tomoshabin sifat tanlovi (2026-11-03): «auto» — LiveKit adaptiveStream (katak o'lchamiga qarab o'zi tanlaydi);
@@ -79,18 +82,19 @@ function readQualityPref(): QualityPref {
 }
 
 function roomOptions(pref: QualityPref = "auto"): RoomOptions {
-  const strong = typeof navigator !== "undefined" && !/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) && (navigator.hardwareConcurrency ?? 4) >= 8;
+  const mobile = typeof navigator !== "undefined" && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
   return {
     adaptiveStream: pref === "auto",
     dynacast: true,
-    videoCaptureDefaults: { resolution: (strong ? VideoPresets.h1080 : VideoPresets.h720).resolution, facingMode: "user" },
+    videoCaptureDefaults: { resolution: VideoPresets.h720.resolution, facingMode: "user" },
     audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     publishDefaults: {
       simulcast: true,
-      videoEncoding: strong ? { maxBitrate: 4_500_000, maxFramerate: 30 } : { maxBitrate: 2_200_000, maxFramerate: 30 },
-      videoSimulcastLayers: strong ? [VideoPresets.h720, VideoPresets.h360] : [VideoPresets.h360],
-      screenShareEncoding: { maxBitrate: 5_000_000, maxFramerate: 30 },
-      dtx: true,
+      videoEncoding: { maxBitrate: mobile ? 1_200_000 : 1_700_000, maxFramerate: 30 },
+      videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360],
+      screenShareEncoding: ScreenSharePresets.h1080fps15.encoding,
+      screenShareSimulcastLayers: [new VideoPreset(1280, 720, 800_000, 15)],
+      dtx: false,
     },
   };
 }
