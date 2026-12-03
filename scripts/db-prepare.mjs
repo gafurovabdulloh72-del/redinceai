@@ -143,3 +143,15 @@ if (adminPassword && adminPassword !== "admin12345" && adminPassword.length >= 1
 } else if (process.env.VERCEL || process.env.RAILWAY_ENVIRONMENT) {
   console.warn("! ADMIN_PASSWORD (kamida 10 belgi) berilmagan — admin hisobi bo'lmasa shu bilan yaratiladi.");
 }
+
+// Admin 2FA'sini favqulodda o'chirish (2026-12-03): telefon/zaxira kodlar yo'qolsa admin o'z hisobiga kira olmay qolardi.
+// Bir martalik: Vercel'da ADMIN_RESET_2FA=<admin email> qo'yib Redeploy → 2FA o'chadi, barcha sessiyalar yopiladi →
+// kirgach 2FA'ni qayta yoqing va o'zgaruvchini DARHOL olib tashlang. Faqat admin rolidagi hisobga ta'sir qiladi.
+const reset2fa = (process.env.ADMIN_RESET_2FA || "").trim().toLowerCase();
+if (reset2fa.includes("@")) {
+  const r = await client.execute({
+    sql: "update users set totp_enabled = 0, totp_secret_enc = null, recovery_codes = '[]', session_version = coalesce(session_version, 1) + 1 where lower(email) = ? and role = 'admin' and (totp_enabled = 1 or totp_secret_enc is not null)",
+    args: [reset2fa],
+  });
+  console.log(r.rowsAffected ? `✓ Admin 2FA o'chirildi (${reset2fa}) — ADMIN_RESET_2FA'ni olib tashlang va 2FA'ni qayta yoqing` : `! ADMIN_RESET_2FA: ${reset2fa} — 2FA yoqilgan admin topilmadi (o'zgarish yo'q)`);
+}
