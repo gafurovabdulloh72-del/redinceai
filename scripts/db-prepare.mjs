@@ -145,13 +145,27 @@ if (adminPassword && adminPassword !== "admin12345" && adminPassword.length >= 1
 }
 
 // Admin 2FA'sini favqulodda o'chirish (2026-12-03): telefon/zaxira kodlar yo'qolsa admin o'z hisobiga kira olmay qolardi.
-// Bir martalik: Vercel'da ADMIN_RESET_2FA=<admin email> qo'yib Redeploy → 2FA o'chadi, barcha sessiyalar yopiladi →
-// kirgach 2FA'ni qayta yoqing va o'zgaruvchini DARHOL olib tashlang. Faqat admin rolidagi hisobga ta'sir qiladi.
-const reset2fa = (process.env.ADMIN_RESET_2FA || "").trim().toLowerCase();
+// Vercel'da ADMIN_RESET_2FA=<admin email> qo'yib Redeploy → 2FA o'chadi, barcha sessiyalar yopiladi. BIR MARTALIK:
+// bajarilgach rate_limits'ga belgi yoziladi va shu qiymat keyingi deploylarda e'tiborsiz qoladi (o'zgaruvchi unutilib
+// qolsa ham qayta yoqilgan 2FA o'chmaydi). Yana kerak bo'lsa qiymatni o'zgartiring: <email>#2, <email>#3 …
+// Faqat admin rolidagi hisobga ta'sir qiladi.
+const reset2faRaw = (process.env.ADMIN_RESET_2FA || "").trim().toLowerCase();
+const reset2fa = reset2faRaw.split("#")[0].trim();
 if (reset2fa.includes("@")) {
-  const r = await client.execute({
-    sql: "update users set totp_enabled = 0, totp_secret_enc = null, recovery_codes = '[]', session_version = coalesce(session_version, 1) + 1 where lower(email) = ? and role = 'admin' and (totp_enabled = 1 or totp_secret_enc is not null)",
-    args: [reset2fa],
-  });
-  console.log(r.rowsAffected ? `✓ Admin 2FA o'chirildi (${reset2fa}) — ADMIN_RESET_2FA'ni olib tashlang va 2FA'ni qayta yoqing` : `! ADMIN_RESET_2FA: ${reset2fa} — 2FA yoqilgan admin topilmadi (o'zgarish yo'q)`);
+  const onceKey = `once:reset2fa:${reset2faRaw}`;
+  const done = await client.execute({ sql: "select 1 from rate_limits where key = ?", args: [onceKey] });
+  if (done.rows.length) {
+    console.log(`· ADMIN_RESET_2FA allaqachon bajarilgan (${reset2faRaw}) — o'tkazildi. O'zgaruvchini olib tashlashingiz mumkin.`);
+  } else {
+    const r = await client.execute({
+      sql: "update users set totp_enabled = 0, totp_secret_enc = null, recovery_codes = '[]', session_version = coalesce(session_version, 1) + 1 where lower(email) = ? and role = 'admin' and (totp_enabled = 1 or totp_secret_enc is not null)",
+      args: [reset2fa],
+    });
+    // Belgi har holda yoziladi: 2FA allaqachon o'chiq bo'lsa ham keyingi deploy uni qayta yoqilgandan keyin o'chirmasin.
+    await client.execute({
+      sql: "insert or ignore into rate_limits (key, count, reset_at) values (?, 1, ?)",
+      args: [onceKey, 253402300799000],
+    });
+    console.log(r.rowsAffected ? `✓ Admin 2FA o'chirildi (${reset2fa}) — bir martalik, qayta ishlamaydi` : `! ADMIN_RESET_2FA: ${reset2fa} — 2FA yoqilgan admin topilmadi (belgi qo'yildi, keyin ishlamaydi)`);
+  }
 }
