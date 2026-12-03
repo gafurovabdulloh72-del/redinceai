@@ -155,6 +155,8 @@ export const MENU_COMMAND: Record<string, string> = {
 /** Sayt manzili: sozlamadagi kanonik manzil; dev'da sozlanmagan bo'lsa — lokal server (nisbiy havola Telegram tugmasiga yaramaydi) */
 const site = () => siteUrl() ?? (process.env.NODE_ENV !== "production" ? `http://localhost:${process.env.PORT || 3000}` : "");
 const BANNER = () => `${site()}/bot/welcome.png`;
+/** Rasmiy Instagram sahifasi (xush kelibsiz xabarida havola) */
+export const INSTAGRAM_URL = "https://www.instagram.com/kasb.egalari/";
 
 /**
  * Sayt sahifasiga olib boradigan tugma. https bo'lsa — Mini App (`web_app`): Telegram ichida ochiladi va hisobga AVTOMATIK
@@ -222,13 +224,15 @@ export async function sendWelcome(chatId: string, me: BotAccount | null, firstNa
     const caption =
       lang === "ru"
         ? `${hi}\nАккаунт <b>${escapeTelegramHtml(me.name)}</b> привязан ✅\n\n` +
-          "Здесь вы:\n📦 принимаете заказы в один клик\n💬 получаете уведомления о сообщениях и оплатах\n🎓 видите курсы и платежи\n🔎 ищете специалиста любым словом\n\nПользуйтесь меню внизу 👇"
+          "Здесь вы:\n📦 принимаете заказы в один клик\n💬 получаете уведомления о сообщениях и оплатах\n🎓 видите курсы и платежи\n🔎 ищете специалиста любым словом\n\n" +
+          `📸 Мы в Instagram: <a href="${INSTAGRAM_URL}">kasb.egalari</a>\n\nПользуйтесь меню внизу 👇`
         : `${hi}\n<b>${escapeTelegramHtml(me.name)}</b> hisobingiz ulangan ✅\n\n` +
           "Bu yerda:\n" +
           "📦 buyurtmani bir bosishda qabul qilasiz\n" +
           "💬 xabar va to'lov bildirishnomalarini olasiz\n" +
           "🎓 kurslaringizni va to'lovlarni ko'rasiz\n" +
           "🔎 istalgan so'z yozsangiz — ijodkor qidiraman\n\n" +
+          `📸 Instagram sahifamiz: <a href="${INSTAGRAM_URL}">kasb.egalari</a>\n\n` +
           "Pastdagi menyudan foydalaning 👇";
     await sendTelegramPhoto(chatId, BANNER(), caption, { replyKeyboard: menuRows(me.role === "admin", lang) });
     return;
@@ -249,6 +253,7 @@ export async function sendWelcome(chatId: string, me: BotAccount | null, firstNa
         { text: L(lang, "❓ Yordam", "❓ Помощь"), data: "menu:help" },
       ],
       [shareInlineButton(lang)],
+      [{ text: L(lang, "📸 Instagram sahifamiz", "📸 Мы в Instagram"), url: INSTAGRAM_URL }],
     ],
   });
 }
