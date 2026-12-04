@@ -59,6 +59,10 @@
   "pov-bepul": {
    "at": "2026-12-03T19:44+05:00",
    "res": "publish {'id': '18447572902183826'}"
+  },
+  "narx-logo": {
+   "at": "2026-12-04T19:44+05:00",
+   "res": "publish {'id': '17959783227312790'}"
   }
  },
  "tg": {
@@ -72,7 +76,8 @@
   "pov-ertaga": 297,
   "kb-logo": 298,
   "fn-xarita": 299,
-  "pov-bepul": 303
+  "pov-bepul": 303,
+  "narx-logo": 306
  },
  "paused": [
   "oquv",
