@@ -19,12 +19,13 @@ import {
   type TrackReferenceOrPlaceholder,
 } from "@livekit/components-react";
 import { ConnectionQuality, ConnectionState, DisconnectReason, RemoteTrackPublication, Room, RoomOptions, ScreenSharePresets, Track, VideoPreset, VideoPresets, VideoQuality, type Participant } from "livekit-client";
-import { Circle, Gauge, Hand, HelpCircle, Link2, Loader2, Signal, SignalLow, MessageSquare, Mic, MicOff, MonitorUp, PhoneOff, Pencil, Send, Sparkles, SwitchCamera, SlidersHorizontal, UserX, Users, Video, VideoOff, X, Presentation } from "lucide-react";
+import { Captions, Circle, Gauge, MoreHorizontal, Hand, HelpCircle, Link2, Loader2, Signal, SignalLow, MessageSquare, Mic, MicOff, MonitorUp, PhoneOff, Pencil, Send, Sparkles, SwitchCamera, SlidersHorizontal, UserX, Users, Video, VideoOff, X, Presentation } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useScrollLock } from "@/components/motion/useScrollLock";
 import { LiveQA } from "./LiveQA";
 import { LiveGate, type Gate } from "./LiveGate";
-import { ReactionButton, ReactionLayer, useLiveReactions } from "./LiveReactions";
+import { LIVE_REACTIONS, ReactionButton, ReactionLayer, useLiveReactions } from "./LiveReactions";
+import { EmojiSticker } from "@/components/social/EmojiSticker";
 import { CaptionBar, CaptionButton, captionsSupported, useLiveCaptions } from "./LiveCaptions";
 import { LiveWhiteboard } from "./LiveWhiteboard";
 import { CohostToggle, HostTools } from "./LiveHostTools";
@@ -315,6 +316,13 @@ function Stage({ conn, streamId, flash, peak, qualityPref, setQualityPref, onLea
   const [board, setBoard] = useState(false);
   const [bgMenu, setBgMenu] = useState(false);
   const [qMenu, setQMenu] = useState(false);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    if (!more) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMore(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [more]);
   // Qo'lda sifat: har bir masofaviy video publikatsiyaga simulcast qatlami (yangi trek kelganda ham)
   useEffect(() => {
     if (qualityPref === "auto") return;
@@ -456,6 +464,11 @@ function Stage({ conn, streamId, flash, peak, qualityPref, setQualityPref, onLea
   const mm = String(Math.floor(elapsed / 60)).padStart(2, "0");
   const ss = String(elapsed % 60).padStart(2, "0");
   const toggle = (on: boolean, fn: (v: boolean) => Promise<unknown>) => void fn(!on).catch(() => flash("Ruxsat berilmadi — brauzer sozlamalarini tekshiring"));
+  const toggleHand = () => void localParticipant.setAttributes({ hand: handUp ? "" : "1" }).catch(() => undefined);
+  const pickQuality = (q: QualityPref) => {
+    setQualityPref(q);
+    flash(q === "auto" ? "Sifat: avtomatik" : `Sifat: ${QUALITY_LABEL[q]} (${QUALITY_HINT[q]})`);
+  };
 
   async function flip() {
     try {
@@ -510,7 +523,7 @@ function Stage({ conn, streamId, flash, peak, qualityPref, setQualityPref, onLea
   }
 
   return (
-    <div className="absolute inset-0 flex flex-col">
+    <div className="absolute inset-0 flex flex-col pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       {invite && (
         <div className="absolute inset-0 z-30 grid place-items-center bg-black/55 p-4" role="dialog" aria-modal="true" aria-labelledby="stage-invite-title">
           <div className="w-full max-w-[340px] animate-pop rounded-2xl bg-[#1c1c1f] p-5 text-center shadow-[var(--shadow-3)]">
@@ -671,8 +684,12 @@ function Stage({ conn, streamId, flash, peak, qualityPref, setQualityPref, onLea
         )}
       </div>
 
-      {/* Pastki boshqaruv paneli */}
-      <footer className="flex items-center justify-center gap-1.5 px-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2 sm:gap-3">
+      {/* Pastki boshqaruv paneli.
+          Keng ekranda (xl+) hamma tugma bir qatorda. Telefon/planshetda (tik va yotiq) faqat
+          asosiylari — qolganlari «Yana» varag'ida: ilgari qator ekrandan kengroq bo'lib,
+          markazlangani uchun ikki chetidagi tugmalar (mikrofon, kamera, «Efirni tugatish»)
+          kesilib qolar va surib ham bo'lmasdi. */}
+      <footer className="flex items-center justify-center gap-1 px-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2 sm:gap-2 xl:gap-3">
         {canPublish && (
           <>
             <Btn label={isMicrophoneEnabled ? "O'chirish" : "Mikrofon"} on={isMicrophoneEnabled} off={!isMicrophoneEnabled} onClick={() => toggle(isMicrophoneEnabled, (v) => localParticipant.setMicrophoneEnabled(v))}>
@@ -682,17 +699,17 @@ function Stage({ conn, streamId, flash, peak, qualityPref, setQualityPref, onLea
               {isCameraEnabled ? <Video size={20} /> : <VideoOff size={20} />}
             </Btn>}
             {canVideo && cams > 1 && isCameraEnabled && (
-              <Btn label="Almashtirish" onClick={() => void flip()}>
+              <Btn className={SECONDARY} label="Almashtirish" onClick={() => void flip()}>
                 <SwitchCamera size={20} />
               </Btn>
             )}
             {canShare && canVideo && (
-              <Btn label="Ekran" on={isScreenShareEnabled} accent={isScreenShareEnabled} onClick={() => toggle(isScreenShareEnabled, (v) => localParticipant.setScreenShareEnabled(v))}>
+              <Btn className={SECONDARY} label="Ekran" on={isScreenShareEnabled} accent={isScreenShareEnabled} onClick={() => toggle(isScreenShareEnabled, (v) => localParticipant.setScreenShareEnabled(v))}>
                 {isScreenShareEnabled ? <Presentation size={20} /> : <MonitorUp size={20} />}
               </Btn>
             )}
             {bg.supported && canVideo && (
-              <div className="relative">
+              <div className={cn("relative", SECONDARY)}>
                 {bgMenu && <BgMenu mode={bg.mode} busy={bg.busy} onPick={(m) => void bg.apply(m)} onClose={() => setBgMenu(false)} />}
                 <Btn label="Fon" on={bg.mode !== "off"} onClick={() => setBgMenu((o) => !o)}>
                   <Sparkles size={20} />
@@ -702,23 +719,20 @@ function Stage({ conn, streamId, flash, peak, qualityPref, setQualityPref, onLea
           </>
         )}
         {conn.host && conn.canRecord && !rec && (
-          <Btn label="Yozish" onClick={() => void startRec()}>
+          <Btn className={SECONDARY} label="Yozish" onClick={() => void startRec()}>
             <Circle size={20} className="text-danger" fill="currentColor" />
           </Btn>
         )}
         {!conn.host && (
-          <Btn label={handUp ? "Tushirish" : "Qo'l"} accent={handUp} onClick={() => void localParticipant.setAttributes({ hand: handUp ? "" : "1" }).catch(() => undefined)}>
+          <Btn className={canPublish ? SECONDARY : undefined} label={handUp ? "Tushirish" : "Qo'l"} accent={handUp} onClick={toggleHand}>
             <Hand size={20} />
           </Btn>
         )}
-        <div className="relative">
+        <div className={cn("relative", SECONDARY)}>
           {qMenu && (
             <QualityMenu
               pref={qualityPref}
-              onPick={(q) => {
-                setQualityPref(q);
-                flash(q === "auto" ? "Sifat: avtomatik" : `Sifat: ${QUALITY_LABEL[q]} (${QUALITY_HINT[q]})`);
-              }}
+              onPick={pickQuality}
               onClose={() => setQMenu(false)}
             />
           )}
@@ -726,29 +740,121 @@ function Stage({ conn, streamId, flash, peak, qualityPref, setQualityPref, onLea
             <Gauge size={20} />
           </Btn>
         </div>
-        <ReactionButton react={react} />
-        {captionsSupported() && <CaptionButton on={caps.on} onToggle={() => caps.setOn(!caps.on)} />}
-        <Btn label="Doska" on={board} accent={board} onClick={() => setBoard(!board)}>
+        <div className={canPublish ? SECONDARY : undefined}>
+          <ReactionButton react={react} />
+        </div>
+        {captionsSupported() && (
+          <div className={SECONDARY}>
+            <CaptionButton on={caps.on} onToggle={() => caps.setOn(!caps.on)} />
+          </div>
+        )}
+        <Btn className={SECONDARY} label="Doska" on={board} accent={board} onClick={() => setBoard(!board)}>
           <Pencil size={20} />
         </Btn>
         <Btn label="Odamlar" on={panel === "people"} badge={conn.moderator ? raisedCount : 0} onClick={() => setPanel(panel === "people" ? null : "people")}>
           <Users size={20} />
         </Btn>
-        <Btn label="Savollar" on={panel === "qa"} onClick={() => setPanel(panel === "qa" ? null : "qa")}>
+        <Btn className={SECONDARY} label="Savollar" on={panel === "qa"} onClick={() => setPanel(panel === "qa" ? null : "qa")}>
           <HelpCircle size={20} />
         </Btn>
         <Btn label="Chat" on={panel === "chat"} onClick={() => setPanel(panel === "chat" ? null : "chat")}>
           <MessageSquare size={20} />
         </Btn>
         {conn.moderator && (
-          <Btn label="Boshqaruv" on={panel === "host"} badge={waitingCount} onClick={() => setPanel(panel === "host" ? null : "host")}>
+          <Btn className={SECONDARY} label="Boshqaruv" on={panel === "host"} badge={waitingCount} onClick={() => setPanel(panel === "host" ? null : "host")}>
             <SlidersHorizontal size={20} />
           </Btn>
         )}
-        <button type="button" onClick={conn.host ? onEnd : onLeave} className="ml-1 inline-flex h-12 items-center gap-2 rounded-full bg-danger px-4 text-[13.5px] font-bold sm:px-5">
-          <PhoneOff size={18} /> <span className="max-sm:hidden">{conn.host ? "Efirni tugatish" : "Chiqish"}</span>
+        <Btn className="xl:hidden" label="Yana" on={more} badge={conn.moderator ? waitingCount : 0} onClick={() => setMore((o) => !o)}>
+          <MoreHorizontal size={20} />
+        </Btn>
+        <button type="button" onClick={conn.host ? onEnd : onLeave} aria-label={conn.host ? "Efirni tugatish" : "Chiqish"} className="ml-1 inline-flex h-12 shrink-0 items-center gap-2 rounded-full bg-danger px-4 text-[13.5px] font-bold sm:px-5">
+          <PhoneOff size={18} /> <span className="max-lg:hidden">{conn.host ? "Efirni tugatish" : "Chiqish"}</span>
         </button>
       </footer>
+
+      {/* «Yana» varag'i (xl dan kichik ekranlar) */}
+      {more && (
+        <div className="absolute inset-0 z-20 flex items-end bg-black/50 xl:hidden" onClick={() => setMore(false)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Qo'shimcha boshqaruv"
+            onClick={(e) => e.stopPropagation()}
+            className="mx-auto max-h-[85%] w-full max-w-[520px] animate-sheet-up overflow-y-auto rounded-t-2xl bg-[#1c1c1f] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-8px_40px_rgba(0,0,0,0.5)]"
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20" aria-hidden />
+            <div className="flex justify-between gap-1" role="group" aria-label="Reaksiya">
+              {LIVE_REACTIONS.map((e) => (
+                <button key={e} type="button" aria-label={e} onClick={() => react(e)} className="grid h-11 w-11 place-items-center rounded-full bg-white/5 transition active:scale-90">
+                  <EmojiSticker e={e} size={26} />
+                </button>
+              ))}
+            </div>
+            <div className="mt-4 grid grid-cols-4 gap-y-3">
+              {canPublish && canVideo && cams > 1 && isCameraEnabled && (
+                <Btn wide label="Almashtirish" onClick={() => { setMore(false); void flip(); }}>
+                  <SwitchCamera size={20} />
+                </Btn>
+              )}
+              {canPublish && canShare && canVideo && (
+                <Btn wide label="Ekran" on={isScreenShareEnabled} accent={isScreenShareEnabled} onClick={() => { setMore(false); toggle(isScreenShareEnabled, (v) => localParticipant.setScreenShareEnabled(v)); }}>
+                  {isScreenShareEnabled ? <Presentation size={20} /> : <MonitorUp size={20} />}
+                </Btn>
+              )}
+              {conn.host && conn.canRecord && !rec && (
+                <Btn wide label="Yozish" onClick={() => { setMore(false); void startRec(); }}>
+                  <Circle size={20} className="text-danger" fill="currentColor" />
+                </Btn>
+              )}
+              {!conn.host && canPublish && (
+                <Btn wide label={handUp ? "Tushirish" : "Qo'l"} accent={handUp} onClick={() => { setMore(false); toggleHand(); }}>
+                  <Hand size={20} />
+                </Btn>
+              )}
+              {captionsSupported() && (
+                <Btn wide label="Subtitr" on={caps.on} onClick={() => { setMore(false); caps.setOn(!caps.on); }}>
+                  <Captions size={20} />
+                </Btn>
+              )}
+              <Btn wide label="Doska" on={board} accent={board} onClick={() => { setMore(false); setBoard(!board); }}>
+                <Pencil size={20} />
+              </Btn>
+              <Btn wide label="Savollar" on={panel === "qa"} onClick={() => { setMore(false); setPanel(panel === "qa" ? null : "qa"); }}>
+                <HelpCircle size={20} />
+              </Btn>
+              {conn.moderator && (
+                <Btn wide label="Boshqaruv" on={panel === "host"} badge={waitingCount} onClick={() => { setMore(false); setPanel(panel === "host" ? null : "host"); }}>
+                  <SlidersHorizontal size={20} />
+                </Btn>
+              )}
+              <Btn wide label="Havola" onClick={() => { setMore(false); void copyLink(); }}>
+                <Link2 size={20} />
+              </Btn>
+            </div>
+            <p className="mb-1.5 mt-5 text-[12px] font-semibold text-white/50">Video sifati</p>
+            <div className="grid grid-cols-4 gap-1 rounded-xl bg-white/5 p-1" role="radiogroup" aria-label="Video sifati">
+              {(["auto", "high", "medium", "low"] as const).map((k) => (
+                <button key={k} type="button" role="radio" aria-checked={qualityPref === k} onClick={() => pickQuality(k)} className={cn("h-9 rounded-lg text-[12.5px] font-semibold transition", qualityPref === k ? "bg-white text-black" : "text-white/75")}>
+                  {QUALITY_LABEL[k]}
+                </button>
+              ))}
+            </div>
+            {canPublish && bg.supported && canVideo && (
+              <>
+                <p className="mb-1.5 mt-4 text-[12px] font-semibold text-white/50">Fon</p>
+                <div className="grid grid-cols-3 gap-1 rounded-xl bg-white/5 p-1" role="radiogroup" aria-label="Virtual fon">
+                  {([["off", "O'chiq"], ["blur", "Bulutlash"], ["blur-strong", "Kuchli"]] as [BgMode, string][]).map(([k, label]) => (
+                    <button key={k} type="button" role="radio" aria-checked={bg.mode === k} disabled={bg.busy} onClick={() => void bg.apply(k)} className={cn("h-9 rounded-lg text-[12.5px] font-semibold transition disabled:opacity-50", bg.mode === k ? "bg-white text-black" : "text-white/75")}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -821,15 +927,18 @@ function sourceAllowed(list: readonly number[] | undefined, src: number): boolea
   return !list || list.length === 0 || list.includes(src);
 }
 
-function Btn({ label, onClick, children, on, off, accent, badge }: { label: string; onClick: () => void; children: React.ReactNode; on?: boolean; off?: boolean; accent?: boolean; badge?: number }) {
+function Btn({ label, onClick, children, on, off, accent, badge, className, wide }: { label: string; onClick: () => void; children: React.ReactNode; on?: boolean; off?: boolean; accent?: boolean; badge?: number; className?: string; wide?: boolean }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} aria-pressed={on} className="group relative flex w-[54px] flex-col items-center gap-1 outline-none sm:w-[62px]">
+    <button type="button" onClick={onClick} aria-label={label} aria-pressed={on} className={cn("group relative flex shrink-0 flex-col items-center gap-1 outline-none", wide ? "w-full" : "w-[52px] sm:w-[60px]", className)}>
       <span className={cn("grid h-11 w-11 place-items-center rounded-full transition group-active:scale-90 group-focus-visible:ring-2 group-focus-visible:ring-white/60", accent ? "bg-accent text-white" : off ? "bg-danger/90 text-white" : on ? "bg-white text-black" : "bg-white/12 text-white")}>{children}</span>
-      <span className="text-[10.5px] font-medium text-white/65">{label}</span>
-      {badge ? <span className="absolute right-1 top-0 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-bold">{badge}</span> : null}
+      <span className="max-w-full truncate text-[10.5px] font-medium text-white/65">{label}</span>
+      {badge ? <span className={cn("absolute top-0 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-bold", wide ? "left-1/2 ml-2" : "right-1")}>{badge}</span> : null}
     </button>
   );
 }
+
+/** Telefon/planshetda «Yana» varag'iga o'tadigan tugmalar (xl+ da qatorda) */
+const SECONDARY = "max-xl:hidden";
 
 
 /** Virtual fon menyusi: o'chiq · bulutlash · kuchli bulutlash (MediaPipe segmentatsiyasi) */
@@ -965,7 +1074,7 @@ function PreJoin({ title, onReady, onCancel }: { title: string; onReady: (d: Dev
         </div>
         <div className="mt-4 flex justify-center gap-3">
           <button type="button" onClick={onCancel} className="h-11 rounded-full bg-white/10 px-5 text-[14px] font-semibold">Bekor qilish</button>
-          <button type="button" onClick={go} className="btn-accent inline-flex h-11 items-center gap-2 px-6 text-[14px]">
+          <button type="button" onClick={go} className="btn-accent inline-flex h-11 !rounded-full items-center gap-2 px-6 text-[14px]">
             <Signal size={16} /> Efirga chiqish
           </button>
         </div>
